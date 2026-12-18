@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>御极录 · 全套 AI 场景图</title>
+<style>
+  body { margin:0; padding:28px 32px 36px; background:#10141a; color:#e9e7e2;
+         font-family:"Microsoft YaHei","PingFang SC",sans-serif; }
+  h1 { font-size:22px; letter-spacing:4px; color:#c9a961; margin:0 0 6px; font-weight:500; }
+  p.sub { margin:0 0 24px; font-size:12px; color:#8b8f96; letter-spacing:1px; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
+  .card { border:1px solid #2a2f36; border-radius:3px; overflow:hidden; background:#161b22; }
+  .card img { display:block; width:100%; aspect-ratio:5/2; object-fit:cover; }
+  .card .cap { padding:8px 12px; font-size:12px; letter-spacing:2px; color:#c9a961;
+               border-top:1px solid #2a2f36; display:flex; justify-content:space-between; }
+  .card .cap i { font-style:normal; color:#6f757d; font-size:11px; letter-spacing:0; }
+</style>
+</head>
+<body>
+<h1>全套 AI 场景图 · 15 张</h1>
+<p class="sub">青绿山水工笔重彩 · 暗调统一 · 按 5:2 画框比例展示（与实际游戏内一致）</p>
+<div class="grid" id="g"></div>
+<script>
+const items = [
+  ['banner','页头横幅'],['court','宣政殿'],['harem','后宫'],['study','藏书阁'],
+  ['martial','习武场'],['music','琴音楼'],['temple','佛寺'],['hunt','围猎场'],
+  ['doctor','太医院'],['yipinlou','一品楼'],['lihuayuan','梨花苑'],['alchemy','炼丹房'],
+  ['rest','养心殿'],['sleep','深夜安寝'],['ending','结局陵寝']
+];
+document.getElementById('g').innerHTML = items.map(([k,n]) =>
+  '<div class="card"><img src="/yujilu/assets/scenes/'+k+'.jpg" alt="'+n+'">' +
+  '<div class="cap">'+n+'<i>'+k+'.jpg</i></div></div>').join('');
+</script>
+</body>
+</html>

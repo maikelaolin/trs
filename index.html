@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#8f211c">
+<title>御极录 · 架空王朝养成</title>
+<meta name="description" content="《御极录》：架空的王朝养成模拟，临朝理政、贡举选士、经营宫闱、经略四方。">
+</head>
+<body>
+<a class="skip-link" href="#panel">跳到主内容</a>
+<div id="app">
+  <header id="topbar" data-testid="topbar">
+    <div id="banner" data-testid="banner">
+      <div id="bannerScene" data-testid="banner-scene"></div>
+      <div class="banner-overlay">
+        <h1>御极录</h1>
+        <div id="clock" data-testid="clock" aria-live="polite"></div>
+      </div>
+      <div id="topbtns" role="group" aria-label="游戏功能" data-testid="topbtns">
+        <button class="btn small" data-cmd="save" title="存档" aria-label="存档">存档</button>
+        <button class="btn small" data-cmd="load" title="读档" aria-label="读档">读档</button>
+        <button class="btn small" data-cmd="systems" title="朝野诸务" aria-label="朝野诸务">万象</button>
+        <button class="btn small" data-cmd="help" title="玩法说明" aria-label="玩法说明">帮助</button>
+        <button class="btn small danger" data-cmd="restart" title="新游戏" aria-label="新游戏">新游戏</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div id="panel" role="main" tabindex="-1" data-testid="panel"></div>
+    <aside id="sidebar" aria-label="皇帝属性与起居注">
+      <div id="sideClock" data-testid="side-clock" aria-live="polite"></div>
+      <section id="vitals" aria-label="当前状态" data-testid="vitals"></section>
+      <div id="attrs" data-testid="attrs"></div>
+      <div id="logwrap"><h3>起居注</h3><div id="log" role="log" aria-live="polite" data-testid="log"></div></div>
+    </aside>
+  </main>
+  <footer id="foot">《御极录》· 原创独立实现 · 场景插画由 AI 生成并本地存放（详见 <a href="ATTRIBUTION.md">素材说明</a>）· MIT License</footer>
+</div>
+<div id="modal" class="hidden" data-testid="modal"></div>
+<div id="toast" class="hidden" role="status" aria-live="polite" data-testid="toast"></div>
+<div id="startup" class="hidden" role="dialog" aria-modal="true" aria-label="登基流程" data-testid="startup"></div>
+<div id="edict" class="hidden" role="dialog" aria-modal="true" aria-label="内侍奏报" data-testid="edict"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

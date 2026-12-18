@@ -1,0 +1,429 @@
+/* ============================================================
+   御极录 · 视觉增强层 style-polish.css
+   ------------------------------------------------------------
+   本文件是「后加载增强层」，须在 style.css 之后引入（由 main.js import）。
+   定位：只做补充装饰，绝不推翻既有布局。
+   约束：不给 #panel / main / #sidebar / .tabs / .court-lineup /
+        .sys-section / .candidate-scroll / .decree-scroll / .table-wrap
+        等核心容器写 display / position / width / height / overflow。
+   手段：颜色、渐变、阴影、边框装饰、字体细节、transform、
+        transition、animation、伪元素装饰、轻度滤镜、滚动条外观。
+   配色：全部取自 style.css 既有 --red / --gold / --cream / --ink 体系。
+   ============================================================ */
+
+/* ---------- 1. 增强层设计令牌 ---------- */
+:root {
+  /* 金线 / 纸质纹理，引用既有变量并逐层给 fallback */
+  --polish-gold-line: var(--gold-deep, #9c7210);
+  --polish-gold-soft: rgba(212, 160, 23, .38);   /* 泥金淡线 */
+  --polish-paper-ink: rgba(59, 35, 24, .035);    /* 纸纤维暗纹 */
+  --polish-paper-glow: rgba(245, 215, 122, .16); /* 米黄高光 */
+  /* 阴影：默认多层，移动端会收敛为单层 */
+  --polish-shadow-soft: 0 2px 6px rgba(42, 20, 16, .18);
+  --polish-shadow-lift: 0 6px 16px rgba(42, 20, 16, .30);
+  --polish-inset-paper: inset 0 1px 0 rgba(255, 255, 255, .38),
+                        inset 0 -2px 7px rgba(109, 23, 23, .10);
+  --polish-inset-deep: inset 0 0 0 1px rgba(163, 37, 37, .14);
+  /* 动效时长 / 缓动：reduce 与 640px 断点会统一改写 */
+  --polish-fast: .16s;
+  --polish-med: .34s;
+  --polish-slow: .62s;
+  --polish-ease: cubic-bezier(.2, .8, .2, 1);
+  --polish-sweep-dur: 4.4s;      /* 金线扫光周期 */
+  --polish-breathe-dur: 2.8s;    /* 微弱呼吸周期 */
+  --polish-shimmer-dur: 2.6s;    /* 进度流光周期 */
+  /* 滚动条朱红 / 泥金体系 */
+  --polish-scroll-thumb: var(--red, #a32525);
+  --polish-scroll-track: var(--cream-3, #dfc48c);
+}
+
+/* ---------- 2. 动效系统 @keyframes ---------- */
+/* 数值跳动：小幅放大脉冲 + 金色闪（transform 不占布局） */
+@keyframes polishNumPop {
+  0%   { transform: scale(1);    color: var(--red-deep, #6d1717); }
+  40%  { transform: scale(1.14); color: var(--gold-deep, #9c7210); }
+  100% { transform: scale(1);    color: var(--red-deep, #6d1717); }
+}
+/* 卡片浮入：极轻的淡入上浮，避免频繁刷新时突兀 */
+@keyframes polishCardIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+/* 印章落印：由略大回弹到实位 + 淡入，纯 transform 无布局抖动 */
+@keyframes polishStamp {
+  0%   { opacity: 0; transform: scale(1.35) rotate(-6deg); }
+  60%  { opacity: 1; transform: scale(.94) rotate(1deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+/* 金线扫光：靠 background-position 平移亮带，无需 overflow */
+@keyframes polishSweep {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -100% 0; }
+}
+/* 弹窗开合：带回弹的开启曲线，收束 pop 观感 */
+@keyframes polishModalIn {
+  0%   { opacity: 0; transform: translateY(14px) scale(.965); }
+  70%  { opacity: 1; transform: translateY(-2px) scale(1.006); }
+  100% { opacity: 1; transform: none; }
+}
+/* 进度流光：进度条亮带循环（第一层高光固定，第二层平移） */
+@keyframes polishShimmer {
+  0%   { background-position: 0 0, 200% 0; }
+  100% { background-position: 0 0, -200% 0; }
+}
+/* 微弱呼吸：仅透明度变化，避免与静态 box-shadow 冲突 */
+@keyframes polishBreathe {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: .86; }
+}
+
+/* ---------- 3. 按钮与交互反馈 ---------- */
+/* 统一过渡：只补 transform / 阴影 / 滤镜，不触碰任何尺寸属性 */
+.btn {
+  transition:
+    background-color var(--polish-fast, .16s) ease,
+    border-color var(--polish-fast, .16s) ease,
+    color var(--polish-fast, .16s) ease,
+    box-shadow var(--polish-fast, .16s) ease,
+    transform var(--polish-fast, .16s) var(--polish-ease, ease),
+    filter var(--polish-fast, .16s) ease;
+}
+/* hover 抬升：仅 translateY，绝不用 scale 放大，避免布局抖动 */
+.btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 0 var(--red-deep, #6d1717), var(--polish-shadow-lift, 0 6px 16px rgba(42,20,16,.3));
+  filter: saturate(1.06) brightness(1.03);
+}
+/* 按下回弹：落回原位并压低，形成「按下去」的触感 */
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 5px rgba(42, 20, 16, .35);
+  filter: brightness(.97);
+}
+/* 键盘焦点：金色描边 + 米黄外圈，强化原 :focus-visible */
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--cream, #f7e9c9),
+              0 0 0 4px var(--gold, #d4a017),
+              var(--polish-shadow-lift, 0 6px 16px rgba(42,20,16,.3));
+}
+/* 朱红主按钮：hover 补暖红光晕，与泥金按钮区分 */
+.btn:not(.primary):not(.ghost):not(.danger):hover:not(:disabled) {
+  box-shadow: 0 4px 0 var(--red-deep, #6d1717),
+              0 0 16px rgba(195, 58, 44, .42),
+              var(--polish-shadow-lift, 0 6px 16px rgba(42,20,16,.3));
+}
+/* 泥金主按钮：金线扫光走 background-position，不占布局、不需裁切 */
+.btn.primary {
+  background-image: linear-gradient(105deg, transparent 36%, rgba(255,255,255,.55) 50%, transparent 64%);
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  animation: polishSweep var(--polish-sweep-dur, 4.4s) linear infinite;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .35);
+}
+/* 泥金主按钮 hover：暖金光晕而非朱红 */
+.btn.primary:hover:not(:disabled) {
+  box-shadow: 0 4px 0 var(--gold-deep, #9c7210),
+              0 0 16px rgba(212, 160, 23, .55);
+}
+/* ghost 描边按钮：hover 补一圈内金线 */
+.btn.ghost:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--polish-gold-line, var(--gold-deep, #9c7210));
+}
+/* danger 按钮：hover 加深红光晕 */
+.btn.danger:hover:not(:disabled) {
+  box-shadow: 0 3px 0 var(--red-deep, #6d1717), 0 0 14px rgba(181, 42, 32, .5);
+}
+/* 标签栏按钮：不抬升，仅高光/内描边反馈，稳定红底横栏（不改动 .tabs 容器） */
+.tabs .btn:hover:not(.active):not(:disabled),
+.tabs .btn:active:not(:disabled) {
+  transform: none;
+  box-shadow: inset 0 0 0 1px var(--polish-gold-soft, rgba(212,160,23,.38));
+  filter: brightness(1.08);
+}
+
+/* ---------- 4. 数值与状态卡 ---------- */
+/* 进度填充：顶部高光 + 循环流光，纯 background 叠加，不动 width */
+.vital-card .vbar i,
+.meter-track i {
+  /* 静态高光取代循环流光：每根条宽度不同，200% 背景随宽度缩放，
+   * 流光的相位就对不齐，同一屏里会出现「一根深红、一根发白」的错觉。 */
+  background-image:
+    linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,.02) 52%, rgba(109,23,23,.10));
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12);
+}
+/* 低值状态：收敛流光，改以 inset 左色条静态提示（零布局占位） */
+.vital-card.is-low .vbar i { animation: none; }
+.vital-card.is-low {
+  box-shadow: inset 3px 0 0 var(--bad, #b52a20);
+  background-image: linear-gradient(90deg, rgba(181, 42, 32, .07), transparent 62%);
+}
+/* 环比变化时数字跳动：用 :has 精准命中，保留原 floatUp 箭头动画 */
+.vital-card:has(.delta) .vv {
+  animation: polishNumPop var(--polish-med, .34s) var(--polish-ease, ease) both;
+}
+/* 读数细节：等宽数字补字距与浅描边，提升质感 */
+.vital-card .vv,
+.meter b,
+.decree-cost,
+.cand-stats b,
+.attr-list .row .val {
+  letter-spacing: .3px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .45);
+}
+/* 角标：米黄渐变高光 + 立体阴影 + 微弱呼吸 */
+.tabs .badge {
+  background-image: linear-gradient(180deg, var(--cream, #f7e9c9), var(--cream-2, #ecd6a8));
+  box-shadow: 0 1px 3px rgba(42, 20, 16, .35), inset 0 1px 0 rgba(255, 255, 255, .7);
+  font-weight: 700;
+  animation: polishBreathe var(--polish-breathe-dur, 2.8s) ease-in-out infinite;
+}
+/* 置灰角标：不参与呼吸，保留弱化区分 */
+.tabs .badge.mute { animation: none; opacity: .78; }
+/* 语义行：inset 左色条随语义色 + 微弱呼吸，零布局占位 */
+.sys-row.good,
+.sys-row.bad {
+  box-shadow: inset 3px 0 0 currentColor;
+  animation: polishBreathe var(--polish-breathe-dur, 2.8s) ease-in-out infinite;
+}
+/* ---------- 5. 卡面质感 ---------- */
+/* 纸纹 + 内阴影：background-image 叠加不覆盖既有底色，box-shadow 全为 inset */
+.decree-card,
+.candidate-card,
+.chip,
+.sys-tag,
+.candidate-hint,
+.hint {
+  background-image:
+    linear-gradient(135deg, var(--polish-paper-glow, rgba(245,215,122,.16)), transparent 42%),
+    repeating-linear-gradient(0deg, var(--polish-paper-ink, rgba(59,35,24,.035)) 0 1px, transparent 1px 4px),
+    radial-gradient(circle at 82% 18%, rgba(212, 160, 23, .08), transparent 58%);
+  box-shadow: var(--polish-inset-paper, inset 0 1px 0 rgba(255,255,255,.38));
+}
+/* .sys-section 属禁写定位属性的核心容器：纸纹与四角金线合并为纯渐变，零定位依赖 */
+.sys-section {
+  background-image:
+    linear-gradient(var(--polish-gold-line, var(--gold-deep, #9c7210)), var(--polish-gold-line, var(--gold-deep, #9c7210))),
+    linear-gradient(var(--polish-gold-line, var(--gold-deep, #9c7210)), var(--polish-gold-line, var(--gold-deep, #9c7210))),
+    linear-gradient(var(--polish-gold-line, var(--gold-deep, #9c7210)), var(--polish-gold-line, var(--gold-deep, #9c7210))),
+    linear-gradient(var(--polish-gold-line, var(--gold-deep, #9c7210)), var(--polish-gold-line, var(--gold-deep, #9c7210))),
+    linear-gradient(135deg, var(--polish-paper-glow, rgba(245,215,122,.16)), transparent 42%),
+    repeating-linear-gradient(0deg, var(--polish-paper-ink, rgba(59,35,24,.035)) 0 1px, transparent 1px 4px);
+  background-size: 12px 2px, 2px 12px, 12px 2px, 2px 12px, 100% 100%, 100% 100%;
+  background-position: top left, top left, bottom right, bottom right, center, center;
+  background-repeat: no-repeat;
+  box-shadow: var(--polish-inset-paper, inset 0 1px 0 rgba(255,255,255,.38)),
+              var(--polish-inset-deep, inset 0 0 0 1px rgba(163,37,37,.14));
+}
+/* 印章类：朱红印泥斑驳 + 内凹 + 金字阴影，区别于米黄纸卡 */
+.place-seal,
+.decree-seal,
+.edict-seal {
+  background-image:
+    radial-gradient(circle at 30% 24%, rgba(255, 214, 160, .30), transparent 55%),
+    repeating-linear-gradient(45deg, rgba(109, 23, 23, .10) 0 1px, transparent 1px 3px);
+  box-shadow: inset 0 1px 2px rgba(60, 12, 12, .55),
+              inset 0 0 0 1px rgba(245, 215, 122, .35);
+  text-shadow: 0 1px 1px rgba(60, 12, 12, .7);
+}
+/* 印章落印：新渲染的印章回弹落定 */
+.decree-seal,
+.place-seal,
+.edict-seal { animation: polishStamp var(--polish-med, .34s) var(--polish-ease, ease) both; }
+/* 卡片浮入：backwards 保证动画结束后释放 transform，hover 抬升不受影响 */
+.candidate-card,
+.decree-card { animation: polishCardIn var(--polish-med, .34s) var(--polish-ease, ease) backwards; }
+/* 候补/政务卡：hover 补金线内框与暖光，强化可点感 */
+.candidate-card:hover,
+.decree-card:hover:not(:disabled),
+.sys-tag:hover {
+  box-shadow: var(--polish-inset-paper, inset 0 1px 0 rgba(255,255,255,.38)),
+              inset 0 0 0 1px var(--polish-gold-soft, rgba(212,160,23,.38)),
+              var(--polish-shadow-soft, 0 2px 6px rgba(42,20,16,.18));
+}
+/* 站班令牌：透明底上补内高光与内凹阴影，沿用 .tabs .btn 既有定位上下文 */
+.tabs .officer-token {
+  background-image: linear-gradient(180deg, rgba(245,215,122,.06), transparent 60%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10), inset 0 -2px 5px rgba(42, 20, 16, .20);
+}
+
+/* ---------- 6. 金线角饰（伪元素小角标） ---------- */
+/* 下列均为内容卡/装饰元素（非被禁核心布局容器）；relative 只建立定位上下文，
+   不脱离文档流、不改变尺寸或周围排布 */
+.decree-card,
+.candidate-card,
+.officer-token,
+.place-seal { position: relative; }
+/* 小角标通用：9px 见方、半透明、绝对定位、不接收指针、不遮挡文字 */
+.decree-card::before, .decree-card::after,
+.candidate-card::before, .candidate-card::after,
+.officer-token::before, .officer-token::after,
+.place-seal::before, .place-seal::after {
+  content: '';
+  position: absolute;
+  width: 9px; height: 9px;
+  opacity: .7;
+  pointer-events: none;
+  z-index: 1;
+}
+/* 左上角：上边 + 左边金色直角 */
+.decree-card::before,
+.candidate-card::before,
+.officer-token::before,
+.place-seal::before {
+  top: 3px; left: 3px;
+  border-top: 1px solid var(--polish-gold-line, var(--gold-deep, #9c7210));
+  border-left: 1px solid var(--polish-gold-line, var(--gold-deep, #9c7210));
+}
+/* 右下角：下边 + 右边金色直角 */
+.decree-card::after,
+.candidate-card::after,
+.officer-token::after,
+.place-seal::after {
+  bottom: 3px; right: 3px;
+  border-bottom: 1px solid var(--polish-gold-line, var(--gold-deep, #9c7210));
+  border-right: 1px solid var(--polish-gold-line, var(--gold-deep, #9c7210));
+}
+/* 印章仅 22px，角标收窄为 5px 并贴紧边角，避免拥挤 */
+.place-seal::before,
+.place-seal::after { width: 5px; height: 5px; top: 1px; }
+.place-seal::before { left: 1px; }
+.place-seal::after { top: auto; bottom: 1px; right: 1px; }
+
+/* ---------- 7. 装饰分隔：回纹 / 云纹 / 细金线 ---------- */
+/* 面板主标题：底部一条渐隐细金线。
+ * 原先是 3px 的「回纹」虚线带，远看像一道缝合线，又和标题下 2px 的
+ * 朱金短线叠在一起，两层线互相打架；改成单根 1px 实线只做收束，
+ * 与短金线形成上长下短、上淡下浓的「双线」层次。 */
+#panel h2 {
+  background-image: linear-gradient(90deg,
+    var(--gold-deep, #9c7210) 0%,
+    rgba(156, 114, 16, .40) 32%,
+    rgba(156, 114, 16, .14) 66%,
+    transparent 100%);
+  background-size: 100% 1px;
+  background-position: left 0 bottom 9px;
+  background-repeat: no-repeat;
+}
+/* 结局页「驾崩」是独立落款，标题线会打断碑与题之间的留白。
+ * 选择器必须带 #panel：单写 .ending-head h2 压不过上面的 #panel h2。 */
+#panel .ending-head h2 { background-image: none; }
+/* 次级标题：浅描边提升层次 */
+#panel h4,
+.sys-section h3,
+.candidate-head h4 { text-shadow: 0 1px 0 rgba(255, 255, 255, .5); }
+/* 站班提示条：底部渐隐细金线 + 纸纹（合并同写，避免 background-image 相互覆盖） */
+.lineup-hint {
+  background-image:
+    linear-gradient(90deg, var(--gold-deep, #9c7210), var(--gold, #d4a017) 28%, transparent 90%),
+    linear-gradient(135deg, var(--polish-paper-glow, rgba(245,215,122,.16)), transparent 42%),
+    repeating-linear-gradient(0deg, var(--polish-paper-ink, rgba(59,35,24,.035)) 0 1px, transparent 1px 4px);
+  background-size: 100% 1px, 100% 100%, 100% 100%;
+  background-position: left bottom, center, center;
+  background-repeat: no-repeat;
+  box-shadow: var(--polish-inset-paper, inset 0 1px 0 rgba(255,255,255,.38));
+}
+/* 政务标题：顶部渐隐细金线，与既有 2px 底金线上下呼应 */
+.decree-head {
+  background-image: linear-gradient(90deg, var(--gold-deep, #9c7210), transparent 78%);
+  background-size: 100% 1px;
+  background-position: left top;
+  background-repeat: no-repeat;
+}
+/* 弹窗/启动/奏报：带回弹的开合动效，覆盖原 riseIn */
+#modal .box,
+.start-box,
+.edict-box { animation: polishModalIn var(--polish-med, .34s) var(--polish-ease, ease) both; }
+
+/* ---------- 8. 滚动条美化 ---------- */
+/* 统一朱红 / 泥金滚动体系，仅改外观，不触碰 overflow 行为 */
+:is(.candidate-scroll, .decree-scroll, .sys-scroll, .table-wrap,
+    .tabs.court-lineup, #log, #modal .box, .start-help,
+    .start-box, .edict-box) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--polish-scroll-thumb, var(--red, #a32525))
+                   var(--polish-scroll-track, var(--cream-3, #dfc48c));
+}
+/* 横向站班栏：泥金滑块 + 朱红轨，沿用原配色语义 */
+.tabs.court-lineup {
+  scrollbar-color: var(--gold-light, #f5d77a) var(--red-deep, #6d1717);
+}
+/* WebKit 滚动条几何（滚动条自身尺寸，非容器布局尺寸） */
+:is(.candidate-scroll, .decree-scroll, .sys-scroll, .table-wrap,
+    .tabs.court-lineup, #log, #modal .box, .start-help,
+    .start-box, .edict-box)::-webkit-scrollbar { width: 9px; height: 9px; }
+/* 滑块：朱红渐变 + 金边 + 圆角 */
+:is(.candidate-scroll, .decree-scroll, .sys-scroll, .table-wrap,
+    #log, #modal .box, .start-help, .start-box,
+    .edict-box)::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--red-bright, #c33a2c), var(--red-deep, #6d1717));
+  border: 1px solid var(--gold-deep, #9c7210);
+  border-radius: 6px;
+}
+/* 站班栏滑块用泥金，与轨道朱红成体系 */
+.tabs.court-lineup::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--gold-light, #f5d77a), var(--gold, #d4a017));
+  border: 1px solid var(--red-deep, #6d1717);
+  border-radius: 6px;
+}
+/* 滑块 hover 提亮 */
+:is(.candidate-scroll, .decree-scroll, .sys-scroll, .table-wrap,
+    #log, #modal .box, .start-help, .start-box,
+    .edict-box, .tabs.court-lineup)::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, var(--gold-light, #f5d77a), var(--gold-deep, #9c7210));
+}
+/* 轨道：米黄底 + 内描边 */
+:is(.candidate-scroll, .decree-scroll, .sys-scroll, .table-wrap,
+    #log, #modal .box, .start-help, .start-box,
+    .edict-box)::-webkit-scrollbar-track {
+  background: var(--cream-2, #ecd6a8);
+  box-shadow: inset 0 0 0 1px rgba(163, 37, 37, .18);
+}
+.tabs.court-lineup::-webkit-scrollbar-track { background: var(--red-deep, #6d1717); }
+
+/* ---------- 9. 动效降级与移动端 ---------- */
+/* 尊重系统「减少动态效果」：关闭本层全部动画与过渡，保留静态质感
+   （style.css 已有全局 reduce 规则，此处显式收口本层动画） */
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn.primary,
+  .vital-card .vbar i,
+  .meter-track i,
+  .vital-card:has(.delta) .vv,
+  .tabs .badge,
+  .sys-row.good,
+  .sys-row.bad,
+  .candidate-card,
+  .decree-card,
+  .decree-seal,
+  .place-seal,
+  .edict-seal,
+  #modal .box,
+  .start-box,
+  .edict-box { animation: none; transition: none; }
+}
+/* 窄屏：缩短动效时长、减少阴影层数、关闭持续重绘类动画 */
+@media (max-width: 640px) {
+  :root {
+    --polish-fast: .12s;
+    --polish-med: .22s;
+    --polish-slow: .40s;
+    --polish-sweep-dur: 6s;
+    --polish-breathe-dur: 3.6s;
+    --polish-shimmer-dur: 3.4s;
+    --polish-shadow-lift: 0 3px 8px rgba(42, 20, 16, .26);
+    --polish-inset-paper: inset 0 1px 0 rgba(255, 255, 255, .30);
+  }
+  /* 关闭扫光/流光/浮入等持续或高频重绘动画，保证移动端流畅 */
+  .btn.primary,
+  .vital-card .vbar i,
+  .meter-track i,
+  .candidate-card,
+  .decree-card { animation: none; }
+  /* 收敛卡片阴影层数 */
+  .candidate-card:hover,
+  .decree-card:hover:not(:disabled),
+  .sys-tag:hover { box-shadow: inset 0 0 0 1px var(--polish-gold-soft, rgba(212,160,23,.38)); }
+}

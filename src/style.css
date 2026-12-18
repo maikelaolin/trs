@@ -1,0 +1,2086 @@
+/* ============================================================
+   御极录 · 架空王朝养成界面设计系统
+   设计系统 v4 —— 朱红 / 泥金 / 米黄 / 明亮 2D 宫廷（本仓库原创）
+   参照：初代等距皇宫全景 + 右侧红底金字属性竖栏 + 方形印章按钮
+   ============================================================ */
+
+/* ---------- 1. Design Tokens ---------- */
+:root {
+  /* 页面底与金框 */
+  --bg:          #2a1410;
+  --bg-soft:     #3a1d16;
+
+  /* 朱红 / 明黄 / 米黄 */
+  --red:         #a32525;
+  --red-deep:    #6d1717;
+  --red-bright:  #c33a2c;
+  --red-faint:   rgba(163, 37, 37, .12);
+  --gold:        #d4a017;
+  --gold-light:  #f5d77a;
+  --gold-deep:   #9c7210;
+  --cream:       #f7e9c9;
+  --cream-2:     #ecd6a8;
+  --cream-3:     #dfc48c;
+
+  /* 纸面：比 cream 更亮一档，用作版心；tex 是 6% 噪声的宣纸纹 */
+  --paper:       #fdf6e7;
+  --paper-2:     #f7ecd3;
+  --paper-edge:  #c9a45a;
+  --paper-tex:   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.055'/%3E%3C/svg%3E");
+
+  /* 字号阶梯：只在此处定义，组件一律引用，避免 11/11.5/12/12.5 混排 */
+  --fs-hero:     27px;
+  --fs-h2:       25px;
+  --fs-h3:       17px;
+  --fs-body:     13.5px;
+  --fs-ui:       12.5px;
+  --fs-meta:     11.5px;
+
+  /* 文字（深褐压在米黄上；金字压在朱红上）
+   * 次级色比早先各压深一档：米黄纸上 12px 的浅褐对比不足，远看会糊成一片。 */
+  --ink:         #3b2318;
+  --ink-dim:     #63462f;
+  --ink-mute:    #856a4e;
+  --on-red:      #f7e9c9;
+  --on-red-dim:  #e8cfa0;
+
+  /* 语义色 */
+  --good:        #2c7a4b;
+  --bad:         #b52a20;
+  --warn:        #b8790f;
+  --jade:        #2f7059;
+
+  /* 字体：标题楷隶 / 正文无衬线 / 数字等宽 */
+  --font-display: "STKaiti", "KaiTi", "楷体", "Kaiti SC", "Noto Serif SC", "SimSun", serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+               "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-num: "SF Mono", "JetBrains Mono", Consolas, "Liberation Mono", monospace;
+
+  --r-sm: 2px;
+  --r:    3px;
+  --r-lg: 5px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+
+  --shadow-1: 0 2px 0 var(--red-deep), 0 3px 8px rgba(42,20,16,.28);
+  --shadow-2: 0 10px 32px rgba(20,8,6,.55);
+  --focus: 0 0 0 2px var(--cream), 0 0 0 4px var(--gold-deep);
+}
+
+/* ---------- 2. Reset & Base ---------- */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { height: 100%; scroll-behavior: smooth; }
+body {
+  min-height: 100%;
+  background: var(--bg);
+  background-image:
+    radial-gradient(circle at 20% 10%, rgba(212,160,23,.10), transparent 42%),
+    radial-gradient(circle at 82% 78%, rgba(163,37,37,.18), transparent 46%);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+button, select, input { font: inherit; }
+button { color: inherit; }
+a { color: var(--red); text-decoration: none; border-bottom: 1px dotted var(--red); }
+a:hover { color: var(--red-bright); }
+::selection { background: var(--gold); color: var(--red-deep); }
+
+:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-sm); }
+.skip-link {
+  position: absolute; left: -9999px; top: 0; z-index: 200;
+  background: var(--red-deep); color: var(--gold-light);
+  padding: 8px 14px; border: 1px solid var(--gold);
+}
+.skip-link:focus { left: 12px; top: 12px; }
+
+/* ---------- 3. 金框容器：一张裱好的宣纸 ---------- */
+#app {
+  position: relative; z-index: 1;
+  max-width: 1300px; margin: 24px auto 36px;
+  padding: 24px 28px 28px;
+  background-color: var(--paper);
+  /* 纸纹 + 顶部受光：让整页像一张摊开的宣纸，而不是一块纯色 */
+  background-image:
+    var(--paper-tex),
+    radial-gradient(120% 80% at 50% -18%, rgba(255,252,242,.95) 0%, rgba(255,252,242,0) 62%),
+    radial-gradient(120% 120% at 50% 42%, rgba(255,255,255,0) 56%, rgba(120,78,32,.09) 100%),
+    linear-gradient(180deg, var(--paper) 0%, var(--paper-2) 100%);
+  border: 1px solid var(--paper-edge);
+  box-shadow:
+    0 0 0 1px rgba(109,23,23,.55),
+    0 0 0 5px rgba(163,37,37,.16),
+    0 28px 64px -26px rgba(0,0,0,.82),
+    inset 0 0 72px rgba(163,37,37,.05);
+}
+/* 内框收到 10px，且只用极淡的一根金线——原来「3px 金边 + 双层内描边」太吵 */
+#app::before {
+  content: ''; position: absolute; inset: 10px; pointer-events: none;
+  border: 1px solid rgba(201,164,90,.42);
+}
+#app::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  /* 只留四角一道极淡的朱线角标，替代原来整圈的第二层描边 */
+  background:
+    linear-gradient(var(--red), var(--red)) left 14px top 14px / 22px 1px no-repeat,
+    linear-gradient(var(--red), var(--red)) left 14px top 14px / 1px 22px no-repeat,
+    linear-gradient(var(--red), var(--red)) right 14px top 14px / 22px 1px no-repeat,
+    linear-gradient(var(--red), var(--red)) right 14px top 14px / 1px 22px no-repeat,
+    linear-gradient(var(--red), var(--red)) left 14px bottom 14px / 22px 1px no-repeat,
+    linear-gradient(var(--red), var(--red)) left 14px bottom 14px / 1px 22px no-repeat,
+    linear-gradient(var(--red), var(--red)) right 14px bottom 14px / 22px 1px no-repeat,
+    linear-gradient(var(--red), var(--red)) right 14px bottom 14px / 1px 22px no-repeat;
+  opacity: .45;
+}
+
+/* ---------- 4. 顶栏：朱红金边横幅 + 书法标题 ---------- */
+#topbar { margin-bottom: var(--sp-3); }
+#banner {
+  position: relative; height: 132px;
+  border: none;
+  overflow: hidden;
+  background: var(--red-deep);
+  box-shadow:
+    inset 0 0 0 1px rgba(212,160,23,.55),
+    inset 0 0 0 5px rgba(109,23,23,.55),
+    0 10px 26px -12px rgba(42,20,16,.55);
+}
+#bannerScene { position: absolute; inset: 0; }
+#bannerScene img, #bannerScene svg,
+#bannerScene .scene-art, #bannerScene .scene-art > svg {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+}
+#bannerScene img { object-position: 50% 46%; filter: saturate(1.12) contrast(1.03) brightness(1.02); }
+#bannerScene .scene-art > svg { filter: saturate(1.15) brightness(1.06); }
+#banner::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(109,23,23,.80) 0%, rgba(109,23,23,.45) 34%, rgba(109,23,23,.04) 72%),
+    linear-gradient(180deg, rgba(109,23,23,.06) 0%, rgba(60,12,12,.28) 100%);
+}
+#banner::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+  background: linear-gradient(90deg, var(--gold-light) 0%, rgba(245,215,122,.25) 45%, transparent 75%);
+  z-index: 3; pointer-events: none;
+}
+.banner-overlay {
+  position: absolute; left: 30px; bottom: 18px; z-index: 2;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+}
+.banner-overlay h1 {
+  font-family: var(--font-display);
+  font-size: 34px; font-weight: 700; letter-spacing: 10px;
+  color: var(--gold-light);
+  text-shadow:
+    0 1px 0 #7a5a08,
+    0 2px 0 var(--red-deep),
+    0 6px 18px rgba(0,0,0,.72);
+}
+#clock {
+  font-family: var(--font-display);
+  font-size: 13px; letter-spacing: 2px; color: var(--on-red);
+  background: rgba(109,23,23,.82);
+  border: 1px solid rgba(245,215,122,.6);
+  padding: 2px 10px; margin-top: 3px;
+  text-shadow: 0 1px 2px rgba(0,0,0,.7);
+}
+#clock .period { color: var(--gold-light); margin-left: 6px; }
+#topbtns {
+  position: absolute; right: calc(20px + env(safe-area-inset-right)); top: 0; z-index: 4;
+  display: flex; align-items: flex-start; gap: 5px;
+}
+/* 顶栏功能钮：竖排书签，从画心上沿垂下来。
+ * 原来是横排半透明胶囊压在宫墙上，五个并排像临时贴上去的标签；
+ * 竖排 + 燕尾下沿之后，它成了「夹在画卷上的签条」，与整页文气一致。 */
+#topbtns .btn {
+  writing-mode: vertical-rl; text-orientation: upright;
+  width: 28px; min-width: 0; min-height: 0;
+  padding: 11px 0 16px;
+  font-size: 13px; line-height: 1; letter-spacing: 3px;
+  color: var(--gold-light);
+  /* 底色压到 72%：画心的亮瓦会从半透明签条里透上来，下沿尤其发虚 */
+  background-color: rgba(40,10,7,.72);
+  background-image: linear-gradient(180deg,
+    rgba(255,244,214,.18), rgba(0,0,0,0) 40%, rgba(0,0,0,.26));
+  border: none; border-radius: 0 0 2px 2px;
+  /* 下沿剪一道三角口，读作书签的燕尾 */
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%);
+  box-shadow:
+    inset 1px 0 0 rgba(245,215,122,.40),
+    inset -1px 0 0 rgba(245,215,122,.40);
+  backdrop-filter: blur(6px) saturate(1.15);
+  text-shadow: 0 1px 3px rgba(0,0,0,.72);
+}
+#topbtns .btn:hover:not(:disabled) {
+  background-color: rgba(109,23,23,.94);
+  background-image: linear-gradient(180deg, rgba(255,244,214,.24), rgba(0,0,0,0) 52%, rgba(0,0,0,.16));
+  color: #fff8e6;
+}
+/* 新游戏保留暖色提示，但不回到实心红——顶栏不参与「主操作」的争夺 */
+#topbtns .btn.danger {
+  background-image: linear-gradient(180deg, rgba(255,186,164,.22), transparent 46%);
+  color: #ffd9c4;
+}
+
+/* ---------- 5. 按钮：默认「纸底墨字」，只有主行动才用朱红 ----------
+ * 原来满屏都是朱红实心章，红失去稀缺性，界面也就没了重点。 */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 36px; padding: 6px 16px;
+  font-family: var(--font-display);
+  font-size: var(--fs-ui); letter-spacing: 2px; cursor: pointer;
+  background-color: var(--paper);
+  background-image: linear-gradient(180deg, #fffaf0, rgba(236,214,168,.55));
+  color: var(--ink);
+  border: 1px solid rgba(156,114,16,.42);
+  border-radius: var(--r-sm);
+  box-shadow: 0 1px 0 rgba(120,78,32,.12);
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease,
+              transform .16s ease, box-shadow .16s ease;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) {
+  border-color: var(--red); color: var(--red-deep);
+  background: #fffdf6;
+  box-shadow: 0 2px 10px -4px rgba(163,37,37,.45);
+}
+.btn:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+.btn:disabled { color: var(--ink-mute); background: rgba(223,196,140,.35); border-color: rgba(156,114,16,.25); cursor: not-allowed; box-shadow: none; }
+.btn.small { min-height: 32px; padding: 4px 11px; font-size: var(--fs-meta); letter-spacing: 1px; }
+/* 主行动：朱红实心 + 顶部一线高光 */
+.btn.primary {
+  /* 底色写在 background-color 上：polish 层会把 background-image 换成扫光，
+   * 若只用 background 简写的渐变，底色会被一并覆盖成透明（按钮「消失」）。 */
+  background-color: var(--red);
+  background-image: linear-gradient(180deg, var(--red-bright), rgba(163,37,37,0) 60%);
+  border-color: var(--gold-deep); color: #fff3d6;
+  font-weight: 700;
+  box-shadow: 0 2px 0 var(--red-deep), 0 8px 18px -10px rgba(109,23,23,.9),
+              inset 0 1px 0 rgba(255,238,200,.35);
+}
+.btn.primary:hover:not(:disabled) { background-color: var(--red-bright); color: #fff8e6; border-color: var(--gold); }
+.btn.danger { background: transparent; color: var(--bad); border-color: rgba(181,42,32,.5); }
+.btn.danger:hover:not(:disabled) { background: var(--bad); color: #fff; border-color: var(--bad); }
+.btn.ghost { background: transparent; border-color: rgba(156,114,16,.28); color: var(--ink-dim); box-shadow: none; }
+.btn.ghost:hover:not(:disabled) { background: rgba(255,255,255,.5); border-color: rgba(163,37,37,.5); color: var(--red-deep); }
+.btn.block { display: flex; width: 100%; margin-top: 6px; }
+.btn:focus-visible, .place:focus-visible, .zone:focus-visible { box-shadow: var(--focus); }
+
+/* ---------- 6. 主区：左侧舞台 / 右侧红底金字竖栏 ---------- */
+main { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 22px; align-items: start; }
+#panel {
+  min-width: 0; min-height: 420px;
+  /* 版心是一层更亮的纸：细金线 + 极轻投影，不再用 2px 金框 + 内红线 */
+  background: linear-gradient(180deg, rgba(255,252,244,.72), rgba(255,252,244,.30));
+  border: 1px solid rgba(201,164,90,.5);
+  padding: 22px 26px 26px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.75);
+  border-radius: 2px;
+}
+#panel:has(.palace-stage) { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+/* 皇宫页让舞台填满整行，消除左右栏不等高留下的空白 */
+main:has(.palace-stage) { align-items: stretch; }
+main:has(.palace-stage) .palace-stage { flex: 1 1 auto; aspect-ratio: auto; min-height: 540px; }
+#sidebar {
+  /* 侧栏跟着页面滚出去，是最要命的一处：滚到百官表时年月、民心、皇威、
+   * 起居注全没了，而这些正是做决定要看的。改成 sticky 自成一列。 */
+  position: sticky; top: 12px;
+  align-self: start;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto; overflow-x: hidden;
+  scrollbar-width: thin; scrollbar-color: var(--red) transparent;
+  display: flex; flex-direction: column; gap: 0; min-width: 0;
+  background: linear-gradient(180deg, rgba(255,252,244,.6), rgba(236,214,168,.28));
+  border: 1px solid rgba(201,164,90,.5);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7);
+  border-radius: 2px;
+  padding: 10px 12px 14px;
+}
+/* 顶部红底金字时间条 + 御容圆像 */
+#sideClock {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--red-deep); color: var(--gold-light);
+  border: 1px solid var(--gold);
+  padding: 4px 8px; margin-bottom: 2px;
+  font-family: var(--font-display); font-size: 12px; letter-spacing: 1px;
+  line-height: 1.45;
+}
+#sideClock .period { color: #fff0c0; }
+.emperor-portrait {
+  width: 38px; height: 38px; flex: none;
+  object-fit: cover; object-position: 50% 16%;
+  border-radius: 50%; border: 2px solid var(--gold);
+  box-shadow: 0 0 0 1px var(--red-deep);
+}
+
+/* ---------- 7. 右侧竖栏：米黄一卷 + 朱红填充数值条 ---------- */
+#vitals, #attrs, #logwrap {
+  background: transparent; border: none; box-shadow: none;
+  color: var(--ink); padding: 0;
+}
+/* 分区标题统一为「朱红小字 + 渐隐金线」：侧栏只保留顶部时间条一处红底，
+ * 否则四条红横杠叠在一起，红就成了背景噪声。 */
+#vitals::before {
+  content: '皇帝属性';
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-display); font-size: var(--fs-meta); font-weight: 700; letter-spacing: 4px;
+  color: var(--red-deep); background: none;
+  border: none; border-bottom: 1px solid rgba(163,37,37,.18);
+  padding: 10px 0 6px; margin: 4px 0 6px;
+}
+.vital-card {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center; gap: 8px;
+  padding: 5px 2px;
+  border-bottom: 1px dashed rgba(163,37,37,.12);
+  transition: background-color .18s ease;
+}
+.vital-card:last-child { border-bottom: none; }
+.vital-card:hover { background: rgba(255,255,255,.45); }
+.vital-card .vk {
+  font-family: var(--font-display); font-size: var(--fs-meta); letter-spacing: 2px;
+  color: var(--ink-dim); white-space: nowrap;
+}
+.vital-card .vbar {
+  height: 8px; border-radius: 2px;
+  /* 刻度底：12.5% 一道细线，25% 一道略重，条形因此读作一把「铜尺」而非一串方块 */
+  background-color: rgba(163,37,37,.07);
+  background-image:
+    repeating-linear-gradient(90deg, rgba(109,23,23,.22) 0 1px, rgba(109,23,23,0) 1px 25%),
+    repeating-linear-gradient(90deg, rgba(109,23,23,.09) 0 1px, rgba(109,23,23,0) 1px 12.5%);
+  border: none;
+  border-bottom: 1px solid rgba(163,37,37,.20);
+  box-shadow: none;
+  overflow: hidden;
+}
+.vital-card .vbar i {
+  display: block; height: 100%; border-radius: 1px;
+  /* 底色单独给出：polish 层会覆盖 background-image，只留高光，
+   * 若这里用 background 简写把 color 复位成透明，条形就只剩一层白光。 */
+  background-color: var(--red);
+  background-image: linear-gradient(90deg, var(--red-deep), var(--red-bright));
+  /* 收口亮边：右端一道 1px 明线，读起来像尺上的游标 */
+  border-right: 1px solid rgba(255,240,204,.7);
+  box-shadow: 0 0 6px rgba(163,37,37,.28);
+  transition: width .5s ease;
+}
+.vital-card .vv {
+  display: flex; align-items: baseline; justify-content: flex-end; gap: 2px;
+  min-width: 58px;
+  font-family: var(--font-num); font-size: 15px; font-weight: 700;
+  font-variant-numeric: tabular-nums; color: var(--ink);
+}
+.vital-card .vu { font-size: 10px; font-weight: 400; color: var(--ink-mute); }
+.vital-card .delta { font-size: 12px; font-weight: 700; animation: floatUp .5s ease-out both; }
+.vital-card .delta.up { color: var(--good); }
+.vital-card .delta.down { color: var(--bad); }
+@keyframes floatUp { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.vital-card.is-low .vbar i { background: var(--bad); }
+.vital-card.is-low .vv { color: var(--bad); }
+.vital-card.is-low .vk::before {
+  content: ''; display: inline-block; width: 5px; height: 5px;
+  border-radius: 50%; background: var(--bad); margin-right: 4px; vertical-align: middle;
+}
+
+/* ---------- 8. 御览：与上方同一条朱红数值条 ---------- */
+#attrs h3, #logwrap h3 {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-display); font-size: var(--fs-meta); font-weight: 700; letter-spacing: 4px;
+  color: var(--red-deep); background: none;
+  border: none; border-bottom: 1px solid rgba(163,37,37,.18);
+  padding: 10px 0 6px; margin: 4px 0 6px;
+}
+#attrs h3::after, #logwrap h3::after {
+  content: ''; flex: 1; height: 1px;
+  background: linear-gradient(90deg, rgba(212,160,23,.45), transparent);
+}
+#attrs h3::before, #logwrap h3::before { display: none; }
+.meter {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center; gap: 8px; padding: 5px 2px;
+}
+.meter-label { font-family: var(--font-display); font-size: var(--fs-meta); letter-spacing: 2px; color: var(--ink-dim); }
+.meter-track {
+  height: 8px; border-radius: 2px;
+  background-color: rgba(163,37,37,.07);
+  background-image:
+    repeating-linear-gradient(90deg, rgba(109,23,23,.22) 0 1px, rgba(109,23,23,0) 1px 25%),
+    repeating-linear-gradient(90deg, rgba(109,23,23,.09) 0 1px, rgba(109,23,23,0) 1px 12.5%);
+  border: none;
+  border-bottom: 1px solid rgba(163,37,37,.20);
+  box-shadow: none;
+  overflow: hidden;
+}
+.meter-track i {
+  display: block; height: 100%; border-radius: 1px;
+  background-color: var(--red);
+  background-image: linear-gradient(90deg, var(--red-deep), var(--red-bright));
+  border-right: 1px solid rgba(255,240,204,.7);
+  transition: width .5s ease;
+}
+.meter b {
+  min-width: 58px; text-align: right;
+  font-family: var(--font-num); font-size: 15px; font-weight: 700;
+  font-variant-numeric: tabular-nums; color: var(--ink);
+}
+.attr-list { margin-top: 8px; padding-top: 6px; border-top: 1px dashed rgba(163,37,37,.35); }
+.attr-list .row {
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding: 2px 2px; font-size: 12px; color: var(--ink-dim);
+}
+.attr-list .row .val { font-family: var(--font-num); font-variant-numeric: tabular-nums; color: var(--red-deep); }
+
+/* ---------- 9. 起居注：米黄底深褐字 ---------- */
+#log { height: 200px; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--red) transparent; }
+#log::-webkit-scrollbar { width: 6px; }
+#log::-webkit-scrollbar-thumb { background: var(--red); }
+.log-group { margin-bottom: 8px; }
+.log-group > .g-title {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-display); font-size: 11px; letter-spacing: 1px;
+  color: var(--red-deep); margin-bottom: 3px;
+  position: sticky; top: 0; z-index: 2;
+  background: var(--cream); padding: 2px 0;
+}
+.log-group > .g-title::after { content: ''; flex: 1; height: 1px; background: rgba(163,37,37,.3); }
+.log-group > .g-title i {
+  font-style: normal; font-family: var(--font-display);
+  font-size: 10.5px; letter-spacing: 2px; color: var(--ink-mute);
+}
+.log-item {
+  position: relative; padding: 2px 0 2px 13px;
+  /* 日期独立成 34px 的栏：折行后回到正文左边，不会缩到日期底下 */
+  display: flex; align-items: baseline; gap: 5px;
+  font-size: 12.5px; line-height: 1.6; color: var(--ink-dim);
+  border-left: 1px solid rgba(163,37,37,.25); margin-left: 3px;
+}
+.log-item::before {
+  content: ''; position: absolute; left: -3px; top: 9px;
+  width: 5px; height: 5px; border-radius: 50%; background: var(--red);
+}
+.log-item small {
+  flex: none; width: 34px; text-align: right;
+  font-family: var(--font-num); font-size: 10.5px; color: var(--ink-mute);
+}
+.log-item.important { color: var(--red-deep); }
+.log-item.important::before { background: var(--red-deep); }
+.log-item.bad { color: var(--bad); }
+.log-item.bad::before { background: var(--bad); }
+.log-item.good { color: var(--good); }
+.log-item.good::before { background: var(--good); }
+.log-item.new { color: var(--ink); }
+
+/* ---------- 10. 面板排版 ---------- */
+#panel h2 {
+  position: relative;
+  display: flex; align-items: center; gap: 12px;
+  font-family: var(--font-display);
+  color: var(--red-deep); font-size: var(--fs-h2); font-weight: 700; letter-spacing: 7px;
+  padding: 0 0 12px; margin: 2px 0 20px;
+  border-bottom: none;
+  text-shadow: 0 1px 0 rgba(255,255,255,.7);
+}
+#panel h2::before { content: ''; width: 5px; height: 26px; background: linear-gradient(180deg, var(--red-bright), var(--red-deep)); flex: none; }
+/* 标题下只压一段 76px 的金线，比整行粗金边更透气 */
+#panel h2::after {
+  content: ''; position: absolute; left: 0; bottom: 0; width: 76px; height: 2px;
+  background: linear-gradient(90deg, var(--red) 0%, var(--gold) 62%, rgba(212,160,23,0) 100%);
+}
+#panel h4 {
+  font-family: var(--font-display);
+  color: var(--red-deep); font-size: var(--fs-h3); font-weight: 700; letter-spacing: 3px;
+  margin: 22px 0 10px;
+}
+#panel .desc { color: var(--ink-dim); font-size: var(--fs-body); line-height: 1.8; margin-bottom: 12px; }
+#panel .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+#panel .btn + .btn { margin-left: 6px; }
+.hint {
+  background: rgba(255,255,255,.4);
+  border-left: 3px solid var(--red);
+  padding: 10px 14px; margin: 0 0 16px;
+  font-size: var(--fs-ui); color: var(--ink-dim); line-height: 1.7;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+/* 状态小牌：改成「纸签」而非「按钮」——朱红外框会让只读数字看起来可点 */
+.chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 9px; font-size: 12px;
+  background: rgba(255,253,247,.72); color: var(--ink-dim);
+  border: 1px solid rgba(201,164,90,.52); border-radius: 2px;
+}
+.chip.pos { color: var(--good); border-color: rgba(44,122,75,.5); }
+.chip.neg { color: var(--bad); border-color: rgba(181,42,32,.5); }
+.chip.gold { color: var(--red-deep); border-color: rgba(212,160,23,.6); background: rgba(212,160,23,.1); }
+
+/* ---------- 11. 皇宫全景舞台 + 建筑热点 ---------- */
+.palace-stage {
+  position: relative;
+  width: 100%; aspect-ratio: 16 / 9; min-height: 400px;
+  overflow: hidden; background: var(--cream-3);
+}
+.palace-stage > img, .palace-stage .scene-art, .palace-stage .scene-art > svg {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+}
+.palace-stage::after {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  box-shadow: inset 0 0 70px rgba(109,23,23,.30);
+  background: linear-gradient(180deg, rgba(109,23,23,.16) 0%, transparent 22%, transparent 76%, rgba(109,23,23,.20) 100%);
+}
+.stage-title {
+  position: absolute; left: 16px; top: 14px; z-index: 3;
+  font-family: var(--font-display); font-size: 16px; letter-spacing: 6px;
+  color: var(--gold-light);
+  background: rgba(74,16,12,.78);
+  border: 1px solid rgba(245,215,122,.55); padding: 4px 14px;
+  backdrop-filter: blur(4px);
+  text-shadow: 0 1px 3px rgba(0,0,0,.75);
+}
+.stage-period {
+  position: absolute; right: 16px; top: 14px; z-index: 3;
+  font-family: var(--font-display); font-size: 14px; letter-spacing: 3px;
+  color: var(--gold-light); background: rgba(74,16,12,.78);
+  border: 1px solid rgba(245,215,122,.55); padding: 4px 14px;
+  backdrop-filter: blur(4px);
+  text-shadow: 0 1px 3px rgba(0,0,0,.75);
+}
+.palace-hotspots { position: absolute; inset: 0; z-index: 2; }
+.place {
+  position: absolute; transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 4px 10px 4px 5px;
+  background-color: var(--paper);
+  background-image: linear-gradient(180deg, #fffdf6, rgba(247,236,211,.92));
+  border: 1px solid rgba(109,23,23,.75);
+  box-shadow: 0 0 0 2px rgba(212,160,23,.75), 0 6px 16px -8px rgba(30,12,9,.85);
+  border-radius: var(--r-sm);
+  cursor: pointer; white-space: nowrap; text-align: left;
+  transition: background-color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.place:hover, .place:focus-visible {
+  background-image: linear-gradient(180deg, #fffefb, #fff2d6);
+  transform: translate(-50%, -50%) scale(1.06);
+  box-shadow: 0 0 0 2px var(--gold-light), 0 12px 26px -12px rgba(30,12,9,.9);
+}
+.place-seal {
+  display: grid; place-items: center; flex: none;
+  width: 24px; height: 24px;
+  font-family: var(--font-display); font-size: 14px; font-weight: 700;
+  color: #fff3d6; background: var(--red);
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1px rgba(255,238,200,.35);
+}
+.place-name { font-family: var(--font-display); font-size: 13.5px; letter-spacing: 2px; color: var(--red-deep); }
+.place-sub { display: none; }
+/* 兼容旧 .place 结构 */
+#panel .place .name { color: var(--red-deep); font-size: 16px; letter-spacing: 2px; }
+#panel .place .sub { color: var(--ink-mute); font-size: 12px; }
+.stage-foot {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+  display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, transparent, rgba(109,23,23,.84));
+}
+.stage-foot .btn { min-height: 30px; }
+.stage-tip {
+  font-family: var(--font-display); font-size: 12.5px; letter-spacing: 2px;
+  color: var(--gold-light); text-shadow: 0 1px 3px rgba(0,0,0,.85);
+}
+
+/* ---------- 12. 场景画框：金边 + 四角回纹 + 题跋 ---------- */
+.scene-frame {
+  position: relative;
+  /* 装裱感：纸边 + 内金线，图不再是硬贴边的一块 */
+  padding: 9px;
+  border: 1px solid rgba(156,114,16,.55);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  margin-bottom: 18px;
+  background: linear-gradient(180deg, #fffdf6, rgba(247,236,211,.92));
+  box-shadow:
+    0 12px 30px -18px rgba(60,30,10,.65),
+    inset 0 0 0 1px rgba(109,23,23,.14);
+}
+/* 朝堂舞台满幅出血：不留裱边，避免看着像被裁了一刀 */
+.court-stage .scene-frame { padding: 0; background: none; box-shadow: none; }
+.court-stage .scene-frame img { border: none; }
+.scene-frame img { border: 1px solid rgba(156,114,16,.45); }
+.scene-frame > svg, .scene-frame .scene-art > svg, .scene-frame img { display: block; width: 100%; height: auto; }
+/* 场景图改为「横幅」高度：原来 5:2 在 1000px 宽时高达 400px，
+ * 首屏被一张图画满，玩家看不到「上朝理政」这个主行动。 */
+.scene-frame img {
+  height: 258px; object-fit: cover; object-position: 50% 32%;
+  filter: saturate(1.05) contrast(1.03);
+}
+/* 程序化 SVG 回归明亮色块，贴近初代 2D 感 */
+.scene-frame .scene-art > svg, .scene-frame > svg { filter: saturate(1.12) brightness(1.04); }
+.scene-frame .corner {
+  position: absolute; width: 14px; height: 14px; z-index: 2;
+  border-color: var(--red-deep); border-style: solid; pointer-events: none;
+}
+.scene-frame .corner.tl { top: 6px; left: 6px; border-width: 2px 0 0 2px; }
+.scene-frame .corner.tr { top: 6px; right: 6px; border-width: 2px 2px 0 0; }
+.scene-frame .corner.bl { bottom: 6px; left: 6px; border-width: 0 0 2px 2px; }
+.scene-frame .corner.br { bottom: 6px; right: 6px; border-width: 0 2px 2px 0; }
+/* 画心题签：竖排小签条，压在画面右下角。
+ * 原先只是一行金色竖字直接叠在殿顶垂幔上，金压金几乎看不清。 */
+.scene-caption {
+  position: absolute; right: 10px; bottom: 12px; z-index: 2;
+  padding: 8px 4px;
+  font-family: var(--font-display); font-size: 12px; letter-spacing: 4px;
+  color: var(--gold-light);
+  text-shadow: 0 1px 2px rgba(0,0,0,.8);
+  writing-mode: vertical-rl; text-orientation: upright;
+  background: rgba(42,16,12,.55);
+  border: 1px solid rgba(245,215,122,.42);
+  border-radius: 1px;
+  backdrop-filter: blur(3px);
+  pointer-events: none;
+}
+/* 画心氛围层：时段色 + 暗角 + 底部压暗，三层合一个伪元素。
+ *
+ * 原先拆成两条规则：一条写「底部压暗」用了 height:46%，后一条又写 inset:0 铺时段色。
+ * 两条同选择器合并后 top:0 与 height:46% 生效、bottom 被忽略——色带只铺到画面 46%，
+ * 中段留一道看不见的分界线，而且「底部压暗」压在了上半部。
+ * 现在时段色放进自定义属性，三层一次写完，不再互相覆盖。 */
+.scene-frame { --scene-tint: linear-gradient(180deg, rgba(245,215,122,.12), rgba(245,215,122,0) 58%); }
+body.period-1 .scene-frame { --scene-tint: linear-gradient(180deg, rgba(255,250,225,.10), rgba(255,250,225,0) 58%); }
+body.period-2 .scene-frame { --scene-tint: linear-gradient(180deg, rgba(163,37,37,.18), rgba(60,12,12,.10) 72%); }
+body.period-3 .scene-frame { --scene-tint: linear-gradient(180deg, rgba(30,42,86,.24), rgba(12,16,40,.28)); }
+.scene-frame::after {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background-image:
+    var(--scene-tint),
+    radial-gradient(125% 120% at 50% 46%, rgba(58,28,10,0) 56%, rgba(58,28,10,.20) 100%),
+    linear-gradient(0deg, rgba(42,16,10,.36), rgba(42,16,10,0) 42%);
+  background-repeat: no-repeat;
+  transition: background-image .8s ease;
+}
+body.period-3 .palace-stage::after {
+  background: linear-gradient(180deg, rgba(30,42,86,.28), rgba(12,16,40,.34));
+}
+
+/* 舆图（兵部疆域图，保留交互 SVG） */
+.map-frame { background: var(--cream-3); }
+.map-frame .zone { cursor: pointer; transition: filter .16s ease, opacity .16s ease; }
+.map-frame .zone:hover { filter: brightness(1.2); }
+.map-frame .lbl {
+  fill: var(--gold-light); stroke: var(--red-deep); stroke-width: 3px; paint-order: stroke;
+  letter-spacing: 2px; font-family: var(--font-display); pointer-events: none;
+}
+.plq, .scene-frame text { font-family: var(--font-display); }
+.place-grid-title { display: none; }
+
+/* ---------- 12b. 朝堂：殿宇舞台 + 官员出列御前 + 右下「退」字 ---------- */
+/* 舞台定高 200px：原来 21:9 随栏宽撑到 262px，是整页第一块「不可压缩」的高度。
+ * 定高 + cover 裁剪后，舞台不再随断点变高，一屏预算才是确定的。 */
+.court-stage {
+  position: relative;
+  height: 200px;
+  border: 2px solid var(--gold);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  margin-bottom: 10px;
+  background: var(--cream-2);
+  box-shadow: inset 0 0 0 1px var(--red-deep);
+}
+.court-stage .scene-frame { margin: 0; border: none; box-shadow: none; height: 100%; padding: 0; }
+.court-stage .scene-frame img {
+  width: 100%; height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover; object-position: 50% 32%;
+}
+.court-stage .scene-caption { display: none; }
+
+/* 生图头像：256px 方图裁成圆。宽高由 width/height 属性钉死，
+ * 不用 max-width 之类，免得表格列宽把脸压变形。 */
+.av-img { display: block; border-radius: 50%; object-fit: cover; background: var(--paper-2); }
+.court-audience {
+  /* 原来是悬浮在殿顶的奶油色小卡，像贴纸；改为左下「御前名牌」：
+   * 深底金字 + 头像左置，叠在图上不抢戏，也不遮住宝座。 */
+  position: absolute; left: 18px; bottom: 16px; z-index: 3;
+  display: grid; grid-template-columns: auto 1fr; grid-auto-rows: auto;
+  align-items: center; column-gap: 10px;
+  min-width: 0; padding: 9px 14px 9px 10px;
+  background: rgba(42,16,12,.62);
+  border: 1px solid rgba(245,215,122,.5);
+  border-radius: 2px;
+  backdrop-filter: blur(5px) saturate(1.05);
+  box-shadow: 0 10px 26px -14px rgba(0,0,0,.8);
+  animation: audienceIn .38s cubic-bezier(.2,.8,.2,1) both;
+}
+.court-audience > svg,
+.court-audience > .court-vacant,
+.court-audience > img { grid-row: 1 / span 3; align-self: center; }
+@keyframes audienceIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.court-audience svg, .court-audience .av-img { display: block; border-radius: 50%; box-shadow: 0 0 0 1px rgba(245,215,122,.65); }
+.court-aud-name {
+  font-family: var(--font-display); font-size: 15px; letter-spacing: 3px;
+  color: var(--gold-light); line-height: 1.3;
+  text-shadow: 0 1px 2px rgba(0,0,0,.7);
+}
+.court-aud-post { font-size: var(--fs-meta); letter-spacing: 1px; color: rgba(247,233,201,.78); line-height: 1.4; }
+.court-vacant {
+  display: grid; place-items: center; width: 54px; height: 54px;
+  font-family: var(--font-display); font-size: 20px;
+  color: var(--gold-light); background: var(--red-deep);
+  border: 2px solid var(--gold); border-radius: 50%;
+}
+.court-exit {
+  position: absolute; right: 14px; bottom: 14px; z-index: 4;
+  width: 54px; height: 54px;
+  font-family: var(--font-display); font-size: 26px; font-weight: 700;
+  color: var(--gold-light); background: var(--red-deep);
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 0 1px var(--red-deep), 0 3px 8px rgba(42,20,16,.55);
+  border-radius: var(--r-sm); cursor: pointer;
+  transition: background-color .16s ease, transform .16s ease;
+}
+.court-exit:hover { background: var(--red); transform: translateY(-2px); }
+.court-lineup { margin-bottom: 12px; }
+.court-lineup .btn.active { box-shadow: inset 0 -3px 0 var(--red-deep), 0 0 0 2px var(--gold-light); }
+/* 站班提示条：标明列班人数 */
+/* 站班小节标题：与「本部政务」同一套小节头（楷体大字 + 右侧细注 + 渐隐金线），
+ * 原先是一块淡红底 + 3px 红竖条的提示条，和下方的政务标题完全两种写法。 */
+.lineup-hint {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  font-family: var(--font-display);
+  font-size: var(--fs-h3); letter-spacing: 4px;
+  color: var(--red-deep);
+  background-color: transparent;
+  border-left: none; border-bottom: none;
+  padding: 0 0 7px; margin: 18px 0 9px;
+}
+.lineup-hint span:last-child { font-size: var(--fs-meta); letter-spacing: 0; color: var(--ink-mute); }
+/* 8 员站班：4 列 × 2 行一次铺开，全员可见，不做横向滚动 */
+.tabs.court-lineup {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px; padding: 10px; overflow: visible;
+  /* 站班从「一整块红底」改为「纸底列班」：只有出列者才是朱红，
+   * 八张红卡同屏会把界面压成一块红布，也看不出谁是当前召对之人。 */
+  background: rgba(255,255,255,.38);
+  border: 1px solid rgba(201,164,90,.42);
+}
+.tabs.court-lineup .btn {
+  width: 100%; min-width: 0; justify-content: flex-start; text-align: left;
+  background-color: var(--paper);
+  background-image: linear-gradient(180deg, #fffdf6, rgba(247,236,211,.92));
+  border: 1px solid rgba(201,164,90,.45); border-radius: var(--r-sm);
+  color: var(--ink);
+  padding: 7px 9px; gap: 9px; letter-spacing: 0;
+  box-shadow: 0 1px 0 rgba(120,78,32,.08);
+}
+.tabs.court-lineup .btn:hover:not(.active):not(:disabled) {
+  background-image: linear-gradient(180deg, #fffefb, #fff8e8);
+  border-color: rgba(163,37,37,.55); color: var(--ink);
+  box-shadow: 0 3px 12px -6px rgba(163,37,37,.55);
+}
+.tabs.court-lineup .btn.active {
+  background-color: var(--red);
+  background-image: linear-gradient(180deg, var(--red-bright), var(--red) 70%, var(--red-deep));
+  border-color: var(--gold-deep);
+  color: #fff3d6;
+  box-shadow: 0 3px 12px -5px rgba(109,23,23,.75), inset 0 1px 0 rgba(255,238,200,.28);
+}
+.tabs.court-lineup .btn.active .officer-txt small { color: #f0d9a8; opacity: .95; }
+.tabs.court-lineup .officer-txt { min-width: 0; }
+.tabs.court-lineup .officer-txt b {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* 本部政务：卡片列表，容器内纵向滚动 */
+.decree-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  font-family: var(--font-display); margin: 18px 0 8px;
+  padding-bottom: 7px; border-bottom: 1px solid rgba(201,164,90,.45);
+}
+.decree-title { font-size: 16px; letter-spacing: 4px; color: var(--red-deep); }
+.decree-count { font-size: var(--fs-meta); letter-spacing: 0; color: var(--ink-mute); }
+.decree-scroll {
+  /* 8 张一次铺满：2 列要 4 行（375px）才放得下，4 列只需 2 行（约 140px）。
+   * 政务是朝堂最高频的操作，留在主视图不进弹窗，但必须压进两行。 */
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+  max-height: none; overflow: visible; padding: 2px 2px 2px 1px;
+  background: none; border: none;
+}
+.decree-scroll::-webkit-scrollbar { width: 7px; }
+.decree-scroll::-webkit-scrollbar-thumb { background: rgba(163,37,37,.55); border-radius: 4px; }
+.decree-scroll::-webkit-scrollbar-track { background: rgba(163,37,37,.06); }
+.decree-card {
+  display: flex; align-items: center; gap: 7px; min-width: 0;
+  padding: 6px 8px; text-align: left; cursor: pointer;
+  background-color: var(--paper);
+  background-image: linear-gradient(180deg, #fffdf7, rgba(247,236,211,.85));
+  color: var(--ink);
+  border: 1px solid rgba(201,164,90,.42); border-radius: var(--r-sm);
+  box-shadow: 0 1px 0 rgba(120,78,32,.06);
+  transition: background-color .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.decree-card:hover:not(:disabled) {
+  background-image: linear-gradient(180deg, #fffefa, #fff7e6);
+  border-color: rgba(163,37,37,.55); transform: translateY(-1px);
+  box-shadow: 0 6px 16px -10px rgba(109,23,23,.7);
+}
+.decree-card:disabled { opacity: .5; cursor: not-allowed; background-image: none; background-color: rgba(223,196,140,.4); box-shadow: none; }
+/* 白文印：朱底阴刻，字与界栏都是纸色。
+ * 原来是一个红方块 + 白字 + 一圈淡边，缩到 26px 就成了色块；
+ * 现在分三层——深朱压边、内留一道细界栏、印面加绢纹与斜光，才读得出「盖下去的一方印」。 */
+.decree-seal {
+  display: grid; place-items: center; flex: none; width: 24px; height: 24px;
+  font-family: var(--font-display); font-size: 13px; font-weight: 700; line-height: 1;
+  color: #fdf3dd;
+  background-color: var(--red);
+  background-image:
+    var(--paper-tex),
+    linear-gradient(148deg, rgba(255,255,255,.13), rgba(255,255,255,0) 44%, rgba(0,0,0,.20));
+  border: 2px solid var(--red-deep);
+  border-radius: 1px;
+  box-shadow:
+    inset 0 0 0 1px rgba(253,243,221,.55),
+    0 1px 2px -1px rgba(109,23,23,.5);
+  text-shadow: 0 0 1px rgba(255,255,255,.5);
+}
+.decree-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.decree-txt b { font-family: var(--font-display); font-size: 12.5px; letter-spacing: 1px; color: var(--red-deep); }
+.decree-txt small { font-size: 10.5px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 花费单列：右侧留白靠一道细竖线划成「价目栏」，否则价钱孤零零漂在卡尾 */
+.decree-cost {
+  margin-left: auto; flex: none; padding-left: 12px;
+  border-left: 1px solid rgba(201,164,90,.45);
+  font-family: var(--font-num); font-size: 11.5px; color: var(--ink-dim);
+}
+
+/* 候补人物：卡片网格 + 独立可滚动容器 */
+.candidate-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap; margin: 16px 0 4px;
+}
+.candidate-head h4 { margin: 0; }
+.candidate-hint {
+  font-size: 11px; letter-spacing: 1px; color: var(--ink-dim);
+  background: var(--cream-2); border-left: 3px solid var(--red);
+  padding: 4px 10px; margin-bottom: 6px;
+}
+.candidate-scroll {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  max-height: 320px; overflow-y: auto; padding: 10px;
+  background: var(--cream-2); border: 1px solid var(--gold-deep);
+  scrollbar-width: thin; scrollbar-color: var(--red) var(--cream-3);
+}
+.candidate-scroll::-webkit-scrollbar { width: 8px; }
+.candidate-scroll::-webkit-scrollbar-thumb { background: var(--red); border-radius: 4px; }
+.candidate-scroll::-webkit-scrollbar-track { background: var(--cream-3); }
+.candidate-card {
+  display: flex; flex-direction: column; gap: 7px;
+  padding: 11px 13px;
+  background-color: var(--paper);
+  background-image: linear-gradient(180deg, #fffdf7, rgba(247,236,211,.9));
+  border: 1px solid rgba(201,164,90,.42); border-radius: var(--r-sm);
+  box-shadow: 0 1px 0 rgba(120,78,32,.06);
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.candidate-card:hover {
+  border-color: rgba(163,37,37,.5); transform: translateY(-1px);
+  box-shadow: 0 8px 18px -12px rgba(109,23,23,.75);
+}
+.cand-top { display: flex; align-items: center; gap: 9px; }
+.cand-top svg, .cand-top .av-img { flex: none; border-radius: 50%; box-shadow: 0 0 0 1px rgba(212,160,23,.55); }
+.cand-name { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+.cand-name b { font-family: var(--font-display); font-size: 15px; letter-spacing: 2px; color: var(--red-deep); }
+.cand-name small { font-size: 10.5px; color: var(--ink-mute); }
+/* 五维小字：标签压低、数值提亮，扫读时先看到数字再对标签 */
+.cand-stats { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 11px; color: var(--ink-mute); }
+.cand-stats b {
+  font-family: var(--font-num); font-size: 12.5px; font-weight: 700;
+  color: var(--ink); margin-left: 2px; font-variant-numeric: tabular-nums;
+}
+/* 授职下拉：去掉系统控件的方框感，换成纸底 + 金线 + 自绘小三角 */
+.candidate-card select {
+  width: 100%; margin-top: 2px;
+  appearance: none; -webkit-appearance: none;
+  background-color: #fffdf7;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='6'%3E%3Cpath d='M0 0h9L4.5 6z' fill='%239c7210'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 9px 6px;
+  color: var(--ink);
+  border: 1px solid rgba(201,164,90,.55); border-radius: var(--r-sm);
+  padding: 6px 26px 6px 9px;
+  font-family: var(--font-display); font-size: var(--fs-ui); letter-spacing: 2px;
+  cursor: pointer;
+  transition: border-color .16s ease, background-color .16s ease;
+}
+.candidate-card select:hover { border-color: rgba(163,37,37,.5); background-color: #fffefa; }
+.candidate-card select:focus-visible { outline: none; box-shadow: var(--focus); }
+
+/* 万象 · 扩展系统面板 */
+#modal .box { max-width: 780px; }
+.sys-tabs {
+  /* 9 个系统按 3×3 等宽铺开：不再出现「4/4/1」的参差换行 */
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  margin: 0 0 10px; padding-bottom: 8px;
+  border-bottom: 1px solid var(--gold);
+}
+.sys-tabs .btn {
+  min-height: 26px; font-size: 11.5px; letter-spacing: 1px; padding: 3px 6px;
+  width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+}
+@media (max-width: 640px) {
+  .sys-tabs { gap: 4px; }
+  .sys-tabs .btn { font-size: 10.5px; letter-spacing: 0; padding: 3px 3px; }
+}
+/* 超窄屏：三列会把「府·珍玩与丹药」这类长名截断，退成两列保证完整可读 */
+@media (max-width: 480px) {
+  .sys-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sys-tabs .btn { font-size: 11px; }
+}
+.sys-section.sys-off { display: none; }
+.sys-section {
+  border: 1px solid rgba(201,164,90,.38);
+  border-left: 3px solid rgba(163,37,37,.55);
+  background: rgba(255,255,255,.4);
+  padding: 14px 16px; margin-bottom: 14px;
+}
+.sys-section h3 {
+  font-family: var(--font-display); font-size: 16px; letter-spacing: 4px;
+  color: var(--red-deep); margin: 0 0 6px;
+  border-bottom: 1px solid rgba(201,164,90,.35); padding-bottom: 7px;
+}
+.sys-block { margin: 10px 0; }
+.sys-title { font-family: var(--font-display); font-size: 13.5px; letter-spacing: 2px; color: var(--red-deep); }
+.sys-desc { font-size: var(--fs-meta); color: var(--ink-dim); line-height: 1.65; margin: 4px 0 8px; }
+.sys-scroll {
+  max-height: 190px; overflow-y: auto; padding: 8px 10px;
+  background: rgba(255,253,247,.6); border: 1px solid rgba(201,164,90,.32);
+  scrollbar-width: thin; scrollbar-color: var(--red) transparent;
+}
+.sys-scroll::-webkit-scrollbar { width: 7px; }
+.sys-scroll::-webkit-scrollbar-thumb { background: var(--red); border-radius: 4px; }
+.sys-row {
+  display: flex; gap: 8px; align-items: baseline;
+  padding: 4px 0; font-size: 12px; color: var(--ink);
+  border-bottom: 1px dashed rgba(163,37,37,.2);
+}
+.sys-row:last-child { border-bottom: none; }
+.sys-row-t { flex: none; font-family: var(--font-num); font-size: 10.5px; color: var(--ink-mute); }
+.sys-row.good { color: var(--good); }
+.sys-row.bad { color: var(--bad); }
+.sys-empty { font-size: 12px; color: var(--ink-mute); padding: 6px 0; }
+.sys-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.sys-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.sys-tag {
+  font-size: 11px; color: var(--ink-dim); background: var(--cream);
+  border: 1px solid var(--red-deep); padding: 3px 7px;
+}
+.sys-tag b { color: var(--red-deep); }
+.sys-section .btn { min-height: 26px; }
+.officer-av { flex: none; width: 36px; height: 36px; display: grid; place-items: center; }
+.officer-av svg, .officer-av .av-img { display: block; border-radius: 50%; box-shadow: 0 0 0 1px var(--gold); }
+/* 员缺：与百官表的空缺位同一套记号（虚线圆 + 朱红「缺」），
+ * 原来这里是深朱实心圆，缩到 390px 三张并排看像三块墨渍 */
+.officer-vacant {
+  display: grid; place-items: center; width: 34px; height: 34px;
+  font-family: var(--font-display); font-size: 13px;
+  color: rgba(163,37,37,.58);
+  background-color: rgba(163,37,37,.05);
+  background-image: repeating-linear-gradient(45deg,
+    rgba(163,37,37,.07) 0 1px, transparent 1px 5px);
+  border: 1px dashed rgba(163,37,37,.45); border-radius: 50%;
+}
+.officer-txt { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.officer-txt b { font-size: 13px; letter-spacing: 2px; }
+.officer-txt small {
+  font-size: 10.5px; letter-spacing: 0; opacity: .85;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.court-aud-stat { font-size: 10.5px; letter-spacing: 0; color: rgba(247,233,201,.62); margin-top: 1px; }
+/* 站班徽标：纸底卡片上用朱红实心圆，才读得出来 */
+.tabs.court-lineup .badge {
+  color: #fff3d6; background: var(--red-deep);
+  border: 1px solid rgba(245,215,122,.55);
+}
+.tabs.court-lineup .btn.active .badge {
+  background: var(--gold); color: var(--red-deep); border-color: var(--gold-deep);
+}
+
+/* ---------- 13. 表格：米黄底 + 金线 + 深褐字 ---------- */
+.table-wrap {
+  overflow: auto; max-height: 340px;
+  margin: 10px 0 6px;
+  border: 1px solid rgba(201,164,90,.4);
+  background: rgba(255,253,247,.55);
+  border-radius: 2px;
+  scrollbar-width: thin; scrollbar-color: var(--red) transparent;
+}
+.table-wrap::-webkit-scrollbar { width: 8px; height: 8px; }
+.table-wrap::-webkit-scrollbar-thumb { background: rgba(163,37,37,.55); border-radius: 4px; }
+.table-wrap::-webkit-scrollbar-track { background: rgba(163,37,37,.06); }
+table.tb { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.tb th, table.tb td {
+  border: none; border-bottom: 1px solid rgba(163,37,37,.14);
+  padding: 8px 10px; text-align: left; white-space: nowrap; color: var(--ink);
+}
+table.tb th {
+  position: sticky; top: 0; z-index: 1;
+  /* 表头由「整条朱红横杠」改为纸底 + 朱红小字：
+   * 朱红在这套版式里只留给主操作与在职官员，表头再压一条红带，
+   * 红就又退化成背景噪声，表格也会比正文更抢眼。 */
+  background-color: #f6ead1;
+  background-image: linear-gradient(180deg, rgba(255,255,255,.62), rgba(212,160,23,.13));
+  color: var(--red-deep);
+  font-family: var(--font-display);
+  font-size: var(--fs-meta); font-weight: 700; letter-spacing: 3px;
+  border-top: 1px solid rgba(163,37,37,.30);
+  border-bottom: 1px solid rgba(163,37,37,.42);
+  box-shadow: inset 0 -1px 0 rgba(255,255,255,.55);
+}
+table.tb tbody tr:last-child td { border-bottom: none; }
+table.tb tbody tr:hover { background: var(--cream-2); }
+table.tb td.num, table.tb th.num { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+table.tb td.warn { color: var(--bad); }
+table.tb td.warn::before {
+  content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+  background: var(--bad); margin-right: 6px; vertical-align: middle;
+}
+table.tb td.fine { color: var(--good); }
+table.tb select {
+  background: var(--cream); color: var(--ink);
+  border: 1px solid var(--red-deep); border-radius: var(--r-sm);
+  padding: 4px 6px; font-size: 12px; max-width: 130px;
+}
+/* 表格里的行内操作（罢免/任命）：压成低调的文字钮，别在数据里抢眼 */
+table.tb .btn {
+  min-height: 24px; padding: 2px 9px; font-size: var(--fs-meta); letter-spacing: 1px;
+  background: rgba(163,37,37,.07); border-color: rgba(163,37,37,.28);
+  color: var(--red-deep); box-shadow: none;
+}
+table.tb .btn:hover:not(:disabled) { background: var(--red); border-color: var(--red); color: #fff3d6; }
+td.av { width: 54px; padding: 4px 5px !important; }
+td.av svg, td.av .av-img { display: block; margin: 0 auto; border-radius: 50%; box-shadow: 0 0 0 1px var(--red-deep); outline: 1px solid var(--gold); outline-offset: 1px; }
+
+/* 空缺：虚线占位圆 + 朱红「缺」字，与实心头像同尺寸；
+ * 整行压淡 + 数值列改成间隔点，读起来是「没授职」而不是「数据丢了」 */
+.av-vacant {
+  display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto;
+  font-family: var(--font-display); font-size: 16px; letter-spacing: 0;
+  color: rgba(163,37,37,.52);
+  border: 1px dashed rgba(163,37,37,.42); border-radius: 50%;
+  background-image: repeating-linear-gradient(45deg,
+    rgba(163,37,37,.05) 0 1px, transparent 1px 5px);
+}
+.vacant-tag {
+  display: inline-block; padding: 0 7px;
+  font-family: var(--font-display); font-size: 11.5px; letter-spacing: 2px;
+  color: var(--ink-mute); background: rgba(255,255,255,.4);
+  border: 1px solid rgba(163,37,37,.3); border-radius: var(--r-sm);
+}
+table.tb tr.is-vacant td { color: var(--ink-mute); }
+table.tb tr.is-vacant td.empty { color: rgba(133,106,78,.45); }
+
+/* ---------- 14. 六部：朱红方章导航 ---------- */
+.tabs {
+  display: flex; flex-wrap: wrap; gap: 0;
+  margin: 0 0 14px;
+  border: 2px solid var(--gold); background: var(--red-deep); overflow: hidden;
+}
+.tabs .btn {
+  position: relative; flex: 1 1 auto; min-width: 84px;
+  border: none; border-right: 1px solid rgba(245,215,122,.3); border-radius: 0;
+  box-shadow: none; background: transparent; color: var(--on-red);
+  min-height: 36px; letter-spacing: 2px;
+}
+.tabs .btn:last-child { border-right: none; }
+.tabs .btn:hover:not(.active) { background: rgba(245,215,122,.16); color: var(--gold-light); }
+.tabs .btn.active {
+  background: var(--gold); color: var(--red-deep);
+  font-weight: 700; box-shadow: inset 0 -3px 0 var(--red-deep);
+}
+.tabs .badge {
+  position: absolute; top: 3px; right: 5px;
+  min-width: 15px; height: 15px; padding: 0 3px;
+  display: grid; place-items: center;
+  font-family: var(--font-num); font-size: 10px; line-height: 1;
+  color: var(--red-deep); background: var(--cream); border-radius: 8px;
+}
+.tabs .badge.mute { background: var(--cream-3); }
+
+/* ---------- 15. 弹窗 / 轻提示 ---------- */
+#modal {
+  position: fixed; inset: 0; z-index: 170;
+  background: rgba(30,12,9,.72);
+  backdrop-filter: blur(2px);
+  display: flex; align-items: center; justify-content: center;
+  /* 刘海屏/圆角屏：留出安全区，弹窗不要顶到挖孔下面 */
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+           max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  animation: fadeIn .18s ease-out both;
+}
+#modal.hidden { display: none; }
+#modal .box {
+  /* 弹窗也铺同一张纸：底色 + 纸纹，外一圈金线，投一层厚影 */
+  background-color: var(--paper);
+  background-image: var(--paper-tex), linear-gradient(180deg, #fffdf7 0%, var(--paper) 38%, var(--paper-2) 100%);
+  border: 1px solid var(--paper-edge);
+  box-shadow:
+    0 0 0 1px rgba(109,23,23,.5),
+    0 34px 80px -32px rgba(0,0,0,.9),
+    inset 0 1px 0 rgba(255,255,255,.8);
+  border-radius: 3px;
+  max-width: 600px; width: 100%; max-height: 84vh; max-height: 84dvh; overflow-y: auto;
+  padding: 24px 26px 22px; color: var(--ink);
+  animation: riseIn .22s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes riseIn { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: none; } }
+#modal .box h3 {
+  position: relative;
+  font-family: var(--font-display);
+  color: var(--red-deep); font-size: 21px; font-weight: 700; letter-spacing: 6px;
+  margin-bottom: 16px; padding-bottom: 12px;
+  border-bottom: 1px solid rgba(201,164,90,.42);
+}
+#modal .box h3::after {
+  content: ''; position: absolute; left: 0; bottom: -1px; width: 62px; height: 2px;
+  background: linear-gradient(90deg, var(--red), var(--gold) 70%, transparent);
+}
+#modal .box .body { font-size: var(--fs-body); line-height: 1.8; color: var(--ink-dim); }
+/* 献俘大头像：头像自带金圈，这里再压一道外影与纸色垫圈，
+ * 免得 72px 的圆直接浮在弹窗纸面上像贴纸 */
+.captive-portrait {
+  display: flex; justify-content: center;
+  margin: 2px 0 14px;
+}
+.captive-portrait svg, .captive-portrait .av-img {
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 5px rgba(255,253,247,.9),
+    0 0 0 6px rgba(201,164,90,.55),
+    0 14px 26px -14px rgba(109,23,23,.62);
+}
+#modal .box .body p { margin-bottom: 8px; }
+#modal .box .actions { display: flex; gap: 8px; margin-top: 18px; justify-content: flex-end; flex-wrap: wrap; }
+#modal .box .table-wrap { max-height: 46vh; overflow: auto; }
+#toast {
+  /* 层级必须压在弹窗（170）之上：任命、施政这些操作都是在弹窗里点的，
+   * 提示留在 120 会被遮罩整块盖住，点了等于没反馈 */
+  position: fixed;
+  top: calc(18px + env(safe-area-inset-top));
+  right: calc(18px + env(safe-area-inset-right));
+  z-index: 200;
+  display: flex; align-items: center; gap: 9px;
+  max-width: min(360px, calc(100vw - 36px));
+  padding: 10px 15px;
+  background: var(--red-deep); color: var(--gold-light);
+  border: 2px solid var(--gold);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-2);
+  font-size: 13px; line-height: 1.5;
+  animation: toastIn .22s ease-out both;
+}
+#toast.hidden { display: none; }
+#toast .toast-mark { width: 7px; height: 7px; border-radius: 50%; background: var(--gold-light); flex: none; }
+#toast.is-bad { border-color: #ffb0a2; }
+#toast.is-bad .toast-mark { background: #ffb0a2; }
+@keyframes toastIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+
+/* ---------- 16. 结局 / 语义色 / 页脚 ---------- */
+.ending { text-align: center; padding: 26px 10px 12px; }
+.ending-head { margin-bottom: 6px; }
+.ending-kicker {
+  display: inline-block; font-family: var(--font-display);
+  font-size: var(--fs-meta); letter-spacing: 8px; color: var(--gold-deep);
+  padding: 0 10px; text-indent: 8px;
+}
+.ending-head h2 {
+  font-family: var(--font-display); font-size: 34px; font-weight: 700;
+  letter-spacing: 12px; color: var(--red-deep); margin: 8px 0 6px;
+  justify-content: center;
+  /* 字距会在末字后留一份空隙，居中时整体偏左，用同值 text-indent 抵回来 */
+  text-indent: 12px;
+}
+.ending-head h2::before { display: none; }
+.ending-head h2::after {
+  left: 50%; transform: translateX(-50%); width: 96px;
+}
+.ending-reason { color: var(--ink-dim); font-size: var(--fs-ui); letter-spacing: 2px; }
+/* 谥号碑：上下双金线夹住大字，左竖题「谥号」，右下压一枚朱印 */
+.posthumous {
+  position: relative; margin: 8px auto 14px; padding: 30px 96px 26px;
+  max-width: 680px;
+  border-top: 1px solid rgba(201,164,90,.62);
+  border-bottom: 1px solid rgba(201,164,90,.62);
+  /* 内缩 1px 的第二道细线：碑面因此有「双线框」的厚度，单靠一条边太薄 */
+  box-shadow: inset 0 3px 0 -2px rgba(201,164,90,.30),
+              inset 0 -3px 0 -2px rgba(201,164,90,.30);
+  background:
+    radial-gradient(70% 120% at 50% 50%, rgba(212,160,23,.12), transparent 72%),
+    repeating-linear-gradient(90deg, rgba(163,37,37,.038) 0 1px, transparent 1px 9px);
+}
+.posthumous .ph-name {
+  display: block;
+  font-family: var(--font-display); font-size: 58px; font-weight: 700;
+  letter-spacing: 16px; text-indent: 16px; color: var(--red-deep);
+  text-shadow: 0 1px 0 #fff8e6, 0 3px 0 rgba(109,23,23,.16), 0 14px 34px rgba(163,37,37,.22);
+}
+.posthumous .ph-label {
+  /* 版心「书耳」式小框：竖排二字扣在左侧栏线外，比裸着两字更像刻上去的 */
+  position: absolute; left: 30px; top: 50%; transform: translateY(-50%);
+  writing-mode: vertical-rl; text-orientation: upright;
+  font-family: var(--font-display); font-size: 12px; letter-spacing: 6px;
+  color: var(--gold-deep); padding: 8px 6px;
+  border: 1px solid rgba(201,164,90,.45);
+  background: rgba(255,252,243,.45);
+}
+.posthumous .ph-seal {
+  position: absolute; right: 24px; bottom: 16px;
+  transform: rotate(-6deg);
+  width: 44px; height: 44px; display: grid; place-items: center;
+  font-family: var(--font-display); font-size: 11.5px; line-height: 1.1; letter-spacing: 1px;
+  color: #fff3d6; background: var(--red);
+  border: 1px solid rgba(255,238,200,.5); border-radius: 2px;
+  box-shadow: 0 4px 12px -6px rgba(109,23,23,.9), inset 0 0 0 2px rgba(255,238,200,.18);
+}
+/* 生平表：六格细线并排，把碑与图之间原本的死白换成数据 */
+.epitaph-stats {
+  display: flex; align-items: stretch; justify-content: center; flex-wrap: wrap;
+  max-width: 760px; margin: 0 auto 4px; padding: 14px 0 12px;
+  border-top: 1px solid rgba(201,164,90,.45);
+  border-bottom: 1px solid rgba(201,164,90,.45);
+  background: linear-gradient(180deg, rgba(255,255,255,.35), transparent 70%);
+}
+.epitaph-stats .es {
+  flex: 1 1 0; min-width: 92px; padding: 0 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  border-left: 1px solid rgba(201,164,90,.26);
+}
+.epitaph-stats .es:first-child { border-left: none; }
+.epitaph-stats b {
+  font-family: var(--font-display); font-size: 26px; font-weight: 700;
+  line-height: 1.1; letter-spacing: 1px; color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.epitaph-stats b i {
+  font-style: normal; font-size: var(--fs-meta); font-weight: 400;
+  color: var(--ink-mute); margin-left: 3px; letter-spacing: 0;
+}
+.epitaph-stats span { font-size: var(--fs-meta); letter-spacing: 3px; color: var(--ink-dim); }
+.epitaph-stats .is-score b { color: var(--red-deep); }
+.epitaph-stats .is-score span { color: var(--red-deep); }
+.epitaph-desc {
+  max-width: 620px; margin: 12px auto 2px;
+  font-size: var(--fs-ui); line-height: 1.9; letter-spacing: .5px;
+  color: var(--ink-dim);
+}
+.ending .score { font-size: var(--fs-body); color: var(--ink); letter-spacing: 1px; }
+.ending .detail { color: var(--ink-dim); font-size: var(--fs-ui); max-width: 560px; margin: 16px auto; text-align: left; line-height: 1.85; }
+.msg-ok { color: var(--good); }
+.msg-bad { color: var(--bad); }
+.msg-gold { color: var(--red-deep); font-weight: 700; }
+#foot {
+  margin-top: 18px; padding-top: 12px;
+  border-top: 1px solid rgba(163,37,37,.35);
+  color: var(--ink-mute); font-size: 12px; text-align: center; line-height: 1.7;
+}
+#foot a { color: var(--red);
+
+}
+#foot a:hover { color: var(--red-bright); }
+
+/* ---------- 17. SVG 动效 ---------- */
+.anim-cloud { animation: drift 46s ease-in-out infinite alternate; }
+@keyframes drift { from { transform: translateX(-24px); } to { transform: translateX(24px); } }
+.anim-lantern { animation: flicker 2.2s ease-in-out infinite alternate; }
+@keyframes flicker { from { opacity: .82; } to { opacity: 1; } }
+.anim-smoke { animation: smokerise 3.6s ease-in-out infinite alternate; }
+@keyframes smokerise { from { transform: translateY(0); opacity: .5; } to { transform: translateY(-6px); opacity: .25; } }
+
+/* ---------- 18. 响应式 ---------- */
+@media (max-width: 1100px) {
+  main { grid-template-columns: minmax(0, 1fr) 232px; }
+  .place-name { font-size: 11.5px; }
+}
+@media (max-width: 900px) {
+  #app { margin: 10px auto 20px; padding: 12px 12px 18px; }
+  main { grid-template-columns: minmax(0, 1fr); }
+  #sidebar { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 12px; }
+  #sideClock { grid-column: 1 / -1; }
+  #banner { height: 104px; }
+  .banner-overlay h1 { font-size: 24px; letter-spacing: 5px; }
+  #log { height: 180px; }
+  .palace-stage { min-height: 340px; }
+}
+@media (max-width: 640px) {
+  #banner { height: 96px; }
+  .banner-overlay { left: 12px; bottom: 10px; }
+  .banner-overlay h1 { font-size: 19px; letter-spacing: 3px; }
+  #clock { font-size: 11px; letter-spacing: 0; padding: 1px 6px; }
+  #topbtns { right: 8px; top: 8px; gap: 4px; }
+  /* 窄屏仍保留「存档/读档/万象…」完整二字：单字缩写（存/读/万）辨识度太低。
+   * 这里退回横排——竖排书签要占满 96px 高的横幅，标题会被挤掉。 */
+  #topbtns .btn {
+    writing-mode: horizontal-tb; text-orientation: mixed;
+    width: auto; padding: 2px 5px; clip-path: none;
+    border-radius: var(--r-sm);
+    box-shadow: inset 0 1px 0 rgba(255,244,214,.18);
+    min-height: 26px; min-width: 0;
+    font-size: 10.5px; letter-spacing: 0;
+  }
+  #panel { padding: 10px 10px 14px; }
+  #panel:has(.palace-stage) { padding: 0; }
+  #panel h2 { font-size: 17px; letter-spacing: 2px; }
+  .tabs .btn { min-width: 0; flex: 1 1 33.33%; letter-spacing: 0; font-size: 12px; }
+  .tabs.court-lineup { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tabs.court-lineup .btn { padding: 5px 6px; gap: 6px; }
+  .decree-scroll { grid-template-columns: minmax(0, 1fr); max-height: 240px; overflow-y: auto; }
+  .decree-count { font-size: 10px; }
+  /* 窄屏：题签让位给画面（标题就写在图下），御前名牌与「退」各让一步不打架 */
+  .scene-caption { display: none; }
+  .court-audience { left: 10px; bottom: 10px; padding: 7px 11px 7px 8px; column-gap: 8px; }
+  .court-aud-name { font-size: 13.5px; letter-spacing: 2px; }
+  .court-exit { right: 10px; bottom: 10px; }
+  .candidate-scroll { grid-template-columns: minmax(0, 1fr); max-height: 280px; }
+  .candidate-head .btn { width: 100%; }
+  #sidebar { grid-template-columns: minmax(0, 1fr); }
+  table.tb { font-size: 12px; }
+  table.tb th, table.tb td { padding: 7px 8px; }
+  /* 窄屏把绝对定位热点改成网格标牌，避免挤压重叠 */
+  main:has(.palace-stage) { align-items: start; }
+  main:has(.palace-stage) .palace-stage { flex: none; min-height: 0; }
+  .palace-stage { aspect-ratio: auto; min-height: 0; }
+  .palace-stage > img { height: 220px; }
+  .palace-hotspots {
+    position: static; display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px;
+    background: var(--cream-2);
+  }
+  .place { position: static; transform: none; width: 100%; justify-content: flex-start; padding: 3px 5px; }
+  .place:hover, .place:focus-visible { transform: none; }
+  .place-name { font-size: 11.5px; letter-spacing: 0; }
+  .stage-foot { position: static; background: var(--red-deep); }
+}
+@media (max-width: 390px) {
+  #app { margin: 6px auto 14px; padding: 8px 8px 14px; }
+  .palace-hotspots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------- 18b. 启动流程 / 内侍奏报 / 妃嫔立绘 ---------- */
+#startup, #edict {
+  position: fixed; inset: 0; z-index: 150;
+  display: flex; align-items: center; justify-content: center;
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+           max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  background: radial-gradient(120% 90% at 50% 40%, rgba(58,24,18,.86), rgba(24,9,7,.96));
+  backdrop-filter: blur(5px);
+  animation: fadeIn .2s ease-out both;
+}
+#edict { z-index: 140; background: rgba(30,12,9,.66); backdrop-filter: blur(2px); }
+#startup.hidden, #edict.hidden { display: none; }
+.start-box, .edict-box {
+  position: relative; width: 100%; max-width: 520px;
+  max-height: 90vh; max-height: 90dvh; overflow-y: auto;
+  background-color: var(--paper);
+  background-image: var(--paper-tex), linear-gradient(180deg, #fffdf7 0%, var(--paper) 40%, var(--paper-2) 100%);
+  border: 1px solid var(--paper-edge);
+  box-shadow:
+    0 0 0 1px rgba(109,23,23,.5),
+    0 40px 90px -40px rgba(0,0,0,.95),
+    inset 0 1px 0 rgba(255,255,255,.8);
+  border-radius: 3px;
+  padding: 30px 32px 26px; text-align: center;
+  animation: riseIn .24s cubic-bezier(.2,.8,.2,1) both;
+}
+.start-box::before, .edict-box::before {
+  content: ''; position: absolute; inset: 9px; pointer-events: none;
+  border: 1px solid rgba(201,164,90,.42);
+}
+/* 卷末压印：右下角一枚小朱印，给启动页一个「落款」 */
+.start-box::after {
+  content: '御'; position: absolute; right: 18px; bottom: 16px;
+  width: 30px; height: 30px; display: grid; place-items: center;
+  font-family: var(--font-display); font-size: 15px; line-height: 1;
+  color: #fff3d6; background: var(--red); border-radius: 2px;
+  transform: rotate(-6deg); opacity: .88;
+  box-shadow: inset 0 0 0 1px rgba(255,238,200,.4), 0 4px 10px -6px rgba(109,23,23,.9);
+}
+.start-box h2 {
+  position: relative;
+  font-family: var(--font-display); font-size: 36px; letter-spacing: 14px; text-indent: 14px;
+  color: var(--red-deep); margin-bottom: 8px;
+  text-shadow: 0 1px 0 #fff8e6, 0 8px 20px rgba(163,37,37,.18);
+}
+.start-box h3 {
+  font-family: var(--font-display); font-size: 19px; letter-spacing: 4px;
+  color: var(--red-deep); margin: 14px 0 10px;
+}
+.start-sub { font-size: 13px; color: var(--ink-dim); line-height: 1.7; margin-bottom: 14px; }
+.start-step {
+  display: inline-block; font-family: var(--font-display); font-size: 12px; letter-spacing: 3px;
+  color: var(--gold-light); background: var(--red-deep);
+  border: 1px solid var(--gold); padding: 2px 12px; margin-bottom: 8px;
+}
+.start-portrait {
+  display: block; width: 116px; height: 116px;
+  object-fit: cover; object-position: 50% 16%;
+  margin: 6px auto 18px; border-radius: 50%;
+  border: 2px solid var(--paper-edge);
+  box-shadow:
+    0 0 0 6px rgba(212,160,23,.10),
+    0 0 0 7px rgba(201,164,90,.35),
+    0 14px 30px -14px rgba(60,30,10,.7);
+}
+.start-actions { display: flex; flex-direction: column; align-items: center; gap: 9px; margin-top: 16px; }
+.start-actions .btn { min-width: 200px; }
+/* 存档提醒：只在旧档读不回来时出现，别让它抢了「开始」的注意力 */
+.start-warn {
+  max-width: 380px; margin: 14px auto 0; padding: 8px 12px;
+  font-size: 12px; line-height: 1.7; color: #7a2a1e; text-align: center;
+  background: rgba(160,40,20,.07);
+  border: 1px solid rgba(160,40,20,.22); border-radius: 6px;
+}
+.start-foot { margin-top: 18px; font-size: 11px; color: var(--ink-mute); letter-spacing: 1px; }
+.start-label {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  font-family: var(--font-display); font-size: 14px; letter-spacing: 2px; color: var(--ink-dim);
+}
+.start-label input {
+  width: 130px; padding: 6px 10px; text-align: center;
+  font-family: var(--font-display); font-size: 16px; letter-spacing: 3px;
+  color: var(--red-deep); background: #fffaf0;
+  border: 1px solid var(--red-deep); border-radius: var(--r-sm);
+}
+.start-diff { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin: 4px 0 8px; }
+.start-diff .btn { flex-direction: column; min-width: 0; padding: 8px 4px; gap: 2px; line-height: 1.4; }
+.start-diff .btn b { font-size: 13px; letter-spacing: 1px; }
+.start-diff .btn small { font-size: 10.5px; letter-spacing: 0; opacity: .85; }
+.start-quiz .btn { min-width: 260px; }
+.start-help {
+  text-align: left; max-height: 46vh; overflow-y: auto;
+  font-size: 13px; color: var(--ink-dim); line-height: 1.8; padding: 0 6px;
+}
+.start-help p { margin-bottom: 8px; }
+.start-summary {
+  font-family: var(--font-display); font-size: 14px; letter-spacing: 2px;
+  color: var(--red-deep); background: var(--cream-2);
+  border: 1px solid var(--gold-deep); padding: 7px 10px; margin: 12px 0 0;
+}
+.edict-box { max-width: 460px; text-align: left; padding: 22px 24px; }
+.edict-head {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--font-display); font-size: 17px; letter-spacing: 3px;
+  color: var(--red-deep); border-bottom: 1px solid rgba(201,164,90,.45);
+  padding-bottom: 10px; margin-bottom: 14px;
+}
+.edict-seal {
+  display: grid; place-items: center; width: 30px; height: 30px; flex: none;
+  font-size: 17px; color: var(--gold-light); background: var(--red);
+  border: 1px solid var(--red-deep);
+}
+.edict-box p { font-size: 13.5px; line-height: 1.8; color: var(--ink-dim); margin-bottom: 16px; }
+.edict-box .btn { display: block; margin-left: auto; }
+
+/* 后宫妃嫔立绘卡：纸底 + 朱红竖条，与全局纸质一致；整块深红会把人物压进暗处 */
+.consort-card {
+  display: flex; align-items: stretch; gap: 0;
+  border: 1px solid rgba(201,164,90,.45);
+  background-color: var(--paper);
+  background-image: linear-gradient(90deg, rgba(255,255,255,.6), rgba(247,236,211,.5));
+  margin-bottom: 16px; overflow: hidden; border-radius: 2px;
+  box-shadow: 0 12px 28px -22px rgba(60,30,10,.75);
+}
+.consort-card img {
+  width: 132px; height: 140px; flex: none;
+  object-fit: cover; object-position: 50% 18%;
+  /* 立绘是深底工笔，直接贴上去像一张照片；右缘化到纸色里，
+   * 读起来是「卷轴画的一段」而不是「贴纸」 */
+  -webkit-mask-image: linear-gradient(90deg, #000 58%, rgba(0,0,0,.62) 84%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 58%, rgba(0,0,0,.62) 84%, transparent 100%);
+}
+.consort-meta {
+  position: relative;
+  display: flex; flex-direction: column; justify-content: center; gap: 6px;
+  padding: 14px 20px 14px 22px; color: var(--ink-dim);
+  border-left: 3px solid var(--red);
+}
+.consort-meta b { font-family: var(--font-display); font-size: 19px; letter-spacing: 5px; color: var(--red-deep); }
+.consort-meta span { font-family: var(--font-display); font-size: 16px; letter-spacing: 3px; color: var(--ink); }
+.consort-meta small { font-size: var(--fs-meta); color: var(--ink-mute); letter-spacing: 1px; }
+@media (max-width: 640px) {
+  .start-diff { grid-template-columns: minmax(0,1fr); }
+  .start-box { padding: 18px 16px 20px; }
+  .start-box h2 { font-size: 22px; letter-spacing: 4px; }
+  .consort-card img { width: 92px; height: 92px; }
+}
+
+/* ---------- 20. 可读性增强：时段 / 季节 / 效果预告 / 装饰 ---------- */
+/* 四时段点阵：已过、当前、未至 */
+.clock-dots { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; vertical-align: middle; }
+.clock-dots i {
+  display: block; width: 7px; height: 7px; border-radius: 50%;
+  border: 1px solid var(--gold-light); background: transparent; opacity: .5;
+}
+.clock-dots i.is-done { background: var(--gold-light); opacity: .85; }
+.clock-dots i.is-now {
+  background: var(--red-bright); border-color: var(--gold-light); opacity: 1;
+  box-shadow: 0 0 0 2px rgba(245,215,122,.35);
+}
+.clock-progress {
+  margin-left: 10px; font-family: var(--font-num), monospace; font-size: 10.5px;
+  letter-spacing: 0; color: var(--gold-light); opacity: .9;
+}
+#sideClock .clock-dots { margin: 0 0 0 8px; }
+/* 数值变动时给指标卡一圈短暂金光，让「发生了什么」被看见 */
+@keyframes vitalBump {
+  0%   { box-shadow: inset 0 0 0 2px var(--gold-light); }
+  100% { box-shadow: inset 0 0 0 2px transparent; }
+}
+.vital-card.is-bump { animation: vitalBump .9s ease-out; }
+/* 四季色调：只作用于横幅画面，不改动任何布局与数值 */
+body.season-spring #bannerScene img, body.season-spring #bannerScene svg,
+body.season-spring #bannerScene .scene-art > svg { filter: saturate(1.20) brightness(1.05) hue-rotate(-7deg); }
+body.season-summer #bannerScene img, body.season-summer #bannerScene svg,
+body.season-summer #bannerScene .scene-art > svg { filter: sepia(.08) saturate(1.28) brightness(1.06); }
+body.season-autumn #bannerScene img, body.season-autumn #bannerScene svg,
+body.season-autumn #bannerScene .scene-art > svg { filter: sepia(.20) saturate(1.22) brightness(1.01); }
+body.season-winter #bannerScene img, body.season-winter #bannerScene svg,
+body.season-winter #bannerScene .scene-art > svg { filter: saturate(.88) brightness(1.04) hue-rotate(12deg); }
+#bannerScene img, #bannerScene svg, #bannerScene .scene-art > svg { transition: filter .8s ease; }
+/* 政务效果预告标签 */
+.decree-fx { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.fx {
+  font-family: var(--font-num), monospace; font-size: 10.5px; line-height: 1.5;
+  padding: 0 5px; border: 1px solid; border-radius: 2px; letter-spacing: 0;
+}
+.fx.pos { color: var(--good); border-color: rgba(44,122,75,.45); background: rgba(44,122,75,.08); }
+.fx.neg { color: var(--bad); border-color: rgba(181,42,32,.45); background: rgba(181,42,32,.08); }
+.decree-card.used .decree-fx { opacity: .6; }
+/* 程序化纹样装饰条 */
+.decor-strip { display: block; width: 100%; overflow: hidden; opacity: .75; line-height: 0; }
+.decor-strip svg { display: block; width: 100%; height: auto; max-height: 14px; }
+.sys-pips { display: inline-flex; vertical-align: middle; margin-left: 8px; }
+.sys-pips svg { display: block; }
+/* 地点页标题：纹章 + 楷体地名 */
+.place-title { display: flex; align-items: center; gap: 10px; margin: 4px 0 2px; }
+.place-title svg { flex: none; }
+.place-title h2 { margin: 0; }
+/* 御前急务：清晨主界面的「现在该做什么」清单 */
+.agenda {
+  margin: 14px 0 16px; padding: 14px 16px;
+  background: rgba(255,255,255,.46);
+  border: 1px solid rgba(201,164,90,.42);
+  border-left: 3px solid rgba(163,37,37,.75);
+  box-shadow: 0 10px 24px -22px rgba(60,30,10,.6);
+}
+.agenda-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  padding-bottom: 8px; margin-bottom: 9px; border-bottom: 1px solid rgba(201,164,90,.38);
+}
+.agenda-title { font-family: var(--font-display); font-size: 16px; letter-spacing: 4px; color: var(--red-deep); }
+.agenda-count { font-family: var(--font-num), monospace; font-size: var(--fs-meta); color: var(--ink-mute); letter-spacing: 0; }
+/* 本月要目：一条朱红细线夹住的岁时提示，给「今天做什么」一个主题锚点 */
+.agenda-theme {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+  margin: 0 0 10px; padding: 5px 10px 5px 12px;
+  border-left: 3px solid var(--red); background: rgba(236,214,168,.5);
+  font-size: var(--fs-ui); color: var(--ink-dim); line-height: 1.6;
+}
+.agenda-theme b {
+  font-family: var(--font-display); font-weight: 400; font-size: 13.5px;
+  letter-spacing: 2px; color: var(--red-deep);
+}
+.agenda-theme span::before { content: '·'; margin-right: 6px; color: var(--gold-deep); font-weight: 700; }
+.agenda-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
+.agenda-item { display: flex; gap: 8px; align-items: baseline; font-size: var(--fs-ui); color: var(--ink-dim); line-height: 1.65; }
+.agenda-tag {
+  flex: none; min-width: 36px; text-align: center;
+  font-family: var(--font-display); font-size: 10.5px; letter-spacing: 1px;
+  color: var(--gold-light); background: var(--red-deep);
+  border: 1px solid var(--gold-deep); padding: 1px 4px; border-radius: 2px;
+}
+/* 政务：已办进度、下一件直达、余额不足 */
+.decree-jump { color: var(--red-deep); text-decoration: underline dotted; }
+.decree-card.is-costly .decree-cost { color: var(--bad); font-weight: 700; }
+.decree-card#decreeNext { border-color: var(--gold-deep); box-shadow: 0 0 0 1px var(--gold); }
+/* 万象繁简切换 */
+.sys-density { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+.sys-density > span { font-family: var(--font-display); font-size: 12px; letter-spacing: 2px; color: var(--red-deep); }
+.sys-density .btn { min-height: 24px; padding: 2px 12px; font-size: 12.5px; letter-spacing: 1px; }
+/* 万象页签可办数 */
+.sys-dot {
+  display: inline-grid; place-items: center; margin-left: 5px;
+  min-width: 15px; height: 15px; padding: 0 3px;
+  font-family: var(--font-num), monospace; font-size: 9.5px; line-height: 1;
+  color: var(--red-deep); background: var(--gold-light); border-radius: 8px;
+}
+/* 结局页：折线通栏 + 雷达 / 小结并排，铺满不留大块空白 */
+.ending-charts {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 22px; margin: 22px 0 26px; padding: 20px 4px;
+  /* 三个图表不再各套一个米黄盒子，改为一道上下细线间的「陈列区」 */
+  background: none;
+  border-top: 1px solid rgba(201,164,90,.4);
+  border-bottom: 1px solid rgba(201,164,90,.4);
+}
+.ending-charts h3 {
+  font-family: var(--font-display); font-size: var(--fs-meta); letter-spacing: 3px;
+  color: var(--ink-dim); text-align: center; margin: 0 0 10px; padding-bottom: 0;
+  border-bottom: none;
+}
+.ending-charts h3::after {
+  content: ''; display: block; width: 26px; height: 1px;
+  background: var(--gold-deep); margin: 7px auto 0;
+}
+/* 图题后缀：量纲说明压成小字，别让一句技术说明当标题使 */
+.ending-charts h3 .chart-sub {
+  display: block; margin-top: 4px;
+  font-family: var(--font-body); font-size: 10.5px; letter-spacing: .6px; color: var(--ink-mute);
+}
+.ending-charts svg { display: block; max-width: 100%; height: auto; }
+.ending-chart-wide { grid-column: 1 / -1; }
+.ending-chart-wide svg { width: 100%; }
+.ending-chart-radar { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ending-chart-bars svg { width: 100%; }
+.chart-note { font-size: 11px; color: var(--ink-dim); margin: 4px 0 0; }
+@media (max-width: 900px) {
+  .ending-charts { grid-template-columns: minmax(0, 1fr); }
+}
+/* 史官评骘：与上栏同一条细线节奏，不再单独套一个方框（框一多，侧栏就成了贴纸墙） */
+.score-preview {
+  margin-top: 14px; padding: 11px 0 0;
+  background: none; border: none;
+  border-top: 1px solid rgba(163,37,37,.18);
+}
+.score-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.score-title {
+  font-family: var(--font-display); font-size: var(--fs-meta); font-weight: 700;
+  letter-spacing: 4px; color: var(--red-deep);
+}
+.score-head b { font-family: var(--font-num), monospace; font-size: 14px; color: var(--red-deep); }
+.score-now { font-size: 11px; color: var(--ink-dim); line-height: 1.6; margin: 5px 0 6px; }
+.score-now b { color: var(--red-deep); }
+.score-track {
+  height: 8px; border-radius: 2px;
+  background-color: rgba(163,37,37,.07);
+  background-image:
+    repeating-linear-gradient(90deg, rgba(109,23,23,.22) 0 1px, rgba(109,23,23,0) 1px 25%),
+    repeating-linear-gradient(90deg, rgba(109,23,23,.09) 0 1px, rgba(109,23,23,0) 1px 12.5%);
+  border: none; border-bottom: 1px solid rgba(163,37,37,.20);
+  overflow: hidden;
+}
+.score-track i {
+  display: block; height: 100%;
+  background-color: var(--red);
+  background-image: linear-gradient(90deg, var(--red-deep), var(--red-bright));
+  border-right: 1px solid rgba(255,240,204,.7);
+  transition: width .45s cubic-bezier(.2,.8,.2,1);
+}
+/* 时钟倒计时 */
+.clock-countdown { margin-left: 8px; font-family: var(--font-num), monospace; font-size: 10.5px; letter-spacing: 0; color: var(--on-red-dim); }
+/* 指标阈值与里程碑 */
+.vital-card.is-warn .vbar i { background: linear-gradient(90deg, var(--warn), var(--gold)); }
+.vital-card.is-record { animation: vitalBump 1.1s ease-out; }
+.log-item.rare { border-left: 3px solid var(--gold); background: rgba(212,160,23,.12); padding-left: 6px; }
+@media (max-width: 640px) {
+  .clock-progress { display: none; }
+  .agenda-list { grid-template-columns: minmax(0, 1fr); }
+  .place-title svg { width: 30px; height: 30px; }
+  .decor-strip { max-height: 10px; }
+}
+
+/* ---------- 19. 减少动效 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- 20. 屏幕放大 / 触摸命中 ---------- */
+/* 1440 是设计基准，字号写死不动。更宽的屏上 13.5px 正文会缩成注脚，
+ * 所以只往上放大一档——不碰基准宽度，避免整页重排。 */
+@media (min-width: 1600px) {
+  :root {
+    --fs-hero: 30px;
+    --fs-h2:   27px;
+    --fs-h3:   18px;
+    --fs-body: 14.5px;
+    --fs-ui:   13.5px;
+    --fs-meta: 12.5px;
+  }
+}
+/* 触屏：细指针下 32px 的按钮没问题，手指按 32px 会打偏。
+ * 44 / 40 是拇指能稳定命中的下限，只对 coarse 生效，桌面布局不变。
+ * 顶栏签条与表格里的小按钮被 #id 规则压过，必须同级再写一遍。 */
+@media (pointer: coarse) {
+  .btn { min-height: 42px; }
+  .btn.small { min-height: 40px; }
+  #topbtns .btn { min-height: 40px; padding: 6px 9px; font-size: 11.5px; }
+  .sys-section .btn, .stage-foot .btn, table.tb .btn { min-height: 40px; }
+  .decree-card { padding: 8px 8px; }
+}
+/* 浮层打开时锁住页面滚动：inert 只挡交互不挡拖拽，
+ * 手机上隔着遮罩还能把底下的长页拖着走，弹窗像浮在传送带上。
+ * 只在 coarse 下锁——桌面锁滚动会让滚动条消失、整页横跳 15px，
+ * 得不偿失，且桌面有滚轮目标明确，误滚概率低。 */
+@media (pointer: coarse) {
+  body:has(#modal:not(.hidden)),
+  body:has(#edict:not(.hidden)),
+  body:has(#startup:not(.hidden)) { overflow: hidden; }
+}
+
+/* ==========================================================================
+   20. 一屏格局：朝堂模块化 + 部务弹窗 + 万象双栏
+   --------------------------------------------------------------------------
+   目标：主视图不产生页面滚动，长内容一律进「限高 + 单层内滚」的容器。
+   高度预算（1440×900，扣顶栏后可用 684px）：
+     舞台 200 + 标题 30 + 站班 148 + 政务 140 + 六部入口 46 + 间距 ≈ 576
+   ========================================================================== */
+
+/* ---------- 20.1 朝堂标题：从 52px 收到 30px ---------- */
+#panel .court-h2 {
+  font-size: var(--fs-h3);
+  letter-spacing: 5px;
+  padding: 0;
+  margin: 0 0 8px;
+  height: 26px;
+  background-image: none;   /* 压到 26px 后底线会贴在字上，去掉 */
+}
+#panel .court-h2::before { height: 18px; width: 4px; }
+#panel .court-h2::after { display: none; }
+
+/* ---------- 20.2 站班：只收紧留白，头像尺寸不动 ---------- */
+#panel .lineup-hint { margin: 6px 0 6px; padding: 0 0 5px; font-size: var(--fs-ui); }
+.tabs.court-lineup { padding: 7px; gap: 6px; }
+.tabs.court-lineup .btn { padding: 5px 8px; }
+
+/* ---------- 20.3 政务卡：4 列压缩 ---------- */
+.decree-scroll .decree-fx { flex-wrap: nowrap; overflow: hidden; }
+/* 4 列时卡片只有 171px 宽，「皇威+3」会被挤成两行、把卡撑到 69px；
+ * 效果标签是记号不是句子，禁掉折行，超出部分裁掉即可 */
+.decree-scroll .decree-fx .fx { white-space: nowrap; flex: none; }
+.decree-cost { padding-left: 8px; font-size: 10.5px; }
+.decree-head { margin: 10px 0 6px; padding-bottom: 5px; }
+.decree-title { font-size: 14px; letter-spacing: 3px; }
+
+/* ---------- 20.4 六部入口条：主视图里只留一个入口，详情进弹窗 ---------- */
+.dept-bar {
+  display: flex; align-items: stretch; gap: 5px;
+  margin-top: 10px; padding-top: 9px;
+  border-top: 1px solid rgba(201,164,90,.45);
+}
+.dept-bar-label {
+  flex: none; align-self: center;
+  font-family: var(--font-display); font-size: 12px; letter-spacing: 2px;
+  color: var(--ink-mute); padding-right: 2px;
+}
+.dept-btn {
+  flex: 1 1 0; min-width: 0; position: relative;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0;
+  padding: 4px 7px !important; line-height: 1.25; text-align: left;
+}
+.dept-btn b {
+  font-family: var(--font-display); font-size: 12.5px; letter-spacing: 2px;
+  color: var(--red-deep);
+}
+.dept-btn small {
+  font-size: 10px; letter-spacing: 0; color: var(--ink-mute);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+}
+.dept-btn .badge { position: absolute; top: 1px; right: 2px; }
+.dept-btn.is-cur {
+  background-image: linear-gradient(180deg, #fffdf7, rgba(245,215,122,.42));
+  border-color: var(--gold-deep);
+  box-shadow: inset 0 -2px 0 var(--red);
+}
+
+/* ---------- 20.5 宽弹窗（部务 / 万象共用）：标题与按钮固定，中间单层滚动 ---------- */
+#modal .box.wide {
+  max-width: 980px;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  padding: 18px 22px 16px;
+}
+#modal .box.wide > h3 { flex: none; margin: 0 0 10px; padding-bottom: 9px; font-size: 18px; letter-spacing: 5px; }
+#modal .box.wide > .body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+#modal .box.wide > .actions { flex: none; margin-top: 10px; }
+
+/* ---------- 20.6 部务弹窗：左六部 + 右详情 ---------- */
+.box .dept { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; }
+.dept-nav {
+  display: flex; flex-direction: column; gap: 5px;
+  padding-right: 10px; border-right: 1px solid rgba(201,164,90,.4);
+  overflow-y: auto; scrollbar-width: thin;
+}
+.dept-nav-btn {
+  width: 100% !important; margin: 0 !important;
+  flex-direction: column; align-items: flex-start; gap: 0;
+  min-height: 40px; padding: 5px 9px !important; line-height: 1.25;
+}
+.dept-nav-btn b { font-family: var(--font-display); font-size: 13px; letter-spacing: 2px; }
+.dept-nav-btn small { font-size: 10px; letter-spacing: 0; opacity: .72; }
+.dept-nav-btn.primary small { opacity: .9; }
+.dept-main { min-height: 0; overflow-y: auto; padding-right: 8px; scrollbar-width: thin; scrollbar-color: var(--red) transparent; }
+.dept-main::-webkit-scrollbar { width: 8px; }
+.dept-main::-webkit-scrollbar-thumb { background: var(--red); border-radius: 4px; }
+.dept-main::-webkit-scrollbar-track { background: var(--cream-3); }
+/* 弹窗里的表与候补不再各自限高：整列一起滚，避免「滚动套滚动」 */
+.dept-main .table-wrap { max-height: none; overflow: visible; }
+.dept-main .candidate-scroll { max-height: none; overflow: visible; }
+.dept-main > .hint:first-child { margin-top: 0; }
+
+/* ---------- 20.7 万象：左导航 + 右内容，弹窗只有一条滚动条 ---------- */
+.box .sys-wrap {
+  flex: 1 1 auto; min-height: 0;
+  display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px;
+}
+.sys-nav {
+  display: flex; flex-direction: column; gap: 4px;
+  padding-right: 10px; border-right: 1px solid rgba(201,164,90,.4);
+  overflow-y: auto; scrollbar-width: thin;
+}
+.sys-nav-btn {
+  width: 100% !important; margin: 0 !important;
+  justify-content: flex-start; text-align: left;
+  min-height: 32px; padding: 5px 9px !important;
+  font-size: 12px; letter-spacing: 1px; position: relative;
+}
+.sys-nav-btn .sys-dot { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+.sys-main { display: flex; flex-direction: column; min-height: 0; }
+.sys-bar { flex: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.sys-bar .hint { flex: 1 1 240px; margin: 0; padding: 6px 10px; font-size: 11.5px; }
+.sys-bar .sys-density { margin: 0; }
+.sys-sections { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; scrollbar-color: var(--red) transparent; }
+.sys-sections::-webkit-scrollbar { width: 8px; }
+.sys-sections::-webkit-scrollbar-thumb { background: var(--red); border-radius: 4px; }
+.sys-sections::-webkit-scrollbar-track { background: var(--cream-3); }
+/* 双栏里内层滚动区全部放开：只有 .sys-sections 一条滚动条 */
+.box.wide .sys-scroll { max-height: none; overflow: visible; }
+.box.wide .sys-section { margin-bottom: 0; }
+
+/* ---------- 20.8 待朝页急务清单 ---------- */
+.agenda-more {
+  font-size: 11px; color: var(--ink-mute);
+  padding: 5px 0 0 2px; letter-spacing: .5px;
+}
+
+/* ---------- 20.9 断点：政务列数与侧栏 ---------- */
+@media (max-width: 1180px) {
+  .decree-scroll { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  /* 侧栏落到主面板下方，sticky 没有意义，改回静态 */
+  #sidebar { position: static; max-height: none; overflow: visible; }
+  #modal .box.wide { max-width: 100%; }
+  .box .sys-wrap, .box .dept { grid-template-columns: 1fr; }
+  .sys-nav, .dept-nav {
+    flex-direction: row; flex-wrap: nowrap; overflow-x: auto;
+    border-right: none; border-bottom: 1px solid rgba(201,164,90,.4);
+    padding: 0 0 7px;
+  }
+  .sys-nav-btn, .dept-nav-btn { width: auto !important; flex: none; white-space: nowrap; }
+  .dept-nav-btn small { display: none; }
+  .dept-bar { flex-wrap: wrap; }
+  .dept-bar-label { width: 100%; padding-bottom: 2px; }
+  .dept-btn { flex: 1 1 30%; }
+}
+@media (max-width: 820px) {
+  .decree-scroll { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .court-stage { height: 170px; }
+  .tabs.court-lineup { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tabs.court-lineup .officer-txt small { display: none; }
+}
+@media (max-width: 640px) {
+  .court-stage { height: 150px; }
+  .decree-txt small { display: none; }
+  .decree-card { padding: 7px 8px; }
+  .dept-btn { flex: 1 1 45%; }
+}
+
+/* ==========================================================================
+   21. 应用式外壳：顶栏与页脚固定，main 占满余高
+   --------------------------------------------------------------------------
+   只把侧栏改成 sticky 是不够的：grid 行高取两列的最大值，侧栏 876px 会把
+   main 一起撑高，页面照样 1149px。真正切断依赖的做法是给 #app 一个确定高度，
+   让 #panel 与 #sidebar 各自内滚——顶栏、年月、指标、起居注永远在原位。
+   矮屏或窄屏不启用，退回普通文档流。
+   ========================================================================== */
+@media (min-width: 901px) and (min-height: 640px) {
+  html, body { height: 100%; }
+  body { overflow: hidden; }
+  #app {
+    /* 原来的 margin 24/36 会把外壳顶出视口 60px，整页因此又滚起来 */
+    height: calc(100dvh - 36px);
+    margin: 12px auto;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    padding: 18px 28px 14px;
+  }
+  #topbar { flex: none; }
+  main { flex: 1 1 auto; min-height: 0; align-items: stretch; }
+  #panel { min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: rgba(163,37,37,.45) transparent; }
+  #panel::-webkit-scrollbar { width: 9px; }
+  #panel::-webkit-scrollbar-thumb { background: rgba(163,37,37,.45); border-radius: 4px; }
+  #panel::-webkit-scrollbar-track { background: rgba(163,37,37,.06); }
+  /* 外壳里侧栏常驻，不需要 sticky（有 overflow 的祖先会让 sticky 失效） */
+  #sidebar { position: static; max-height: none; align-self: stretch; min-height: 0; overflow-y: auto; }
+  #foot { flex: none; margin-top: 10px; }
+  #panel:has(.palace-stage) { min-height: 0; }
+  main:has(.palace-stage) .palace-stage { min-height: 460px; }
+}
+
+/* 外壳内再压一档：628px 可用高度里塞下 舞台+站班+政务+部入口 */
+@media (min-width: 901px) and (min-height: 640px) {
+  .court-stage { height: 180px; margin-bottom: 8px; }
+  #panel .court-h2 { height: 24px; margin-bottom: 6px; font-size: var(--fs-ui); }
+  #panel .lineup-hint { margin: 4px 0 5px; padding-bottom: 4px; }
+  .tabs.court-lineup { padding: 6px; gap: 5px; }
+  .tabs.court-lineup .btn { padding: 4px 8px; }
+  .decree-head { margin: 8px 0 5px; padding-bottom: 4px; }
+  .decree-card { padding: 5px 8px; }
+  /* 高度紧时先砍描述行：效果预告已由 fx chips 结构化呈现，描述是风味不是决策依据 */
+  .decree-txt small { display: none; }
+  .dept-bar { margin-top: 8px; padding-top: 7px; }
+}
+
+/* ==========================================================================
+   22. 手机与平板：局部横滚 + 限高，不再纵向堆叠
+   --------------------------------------------------------------------------
+   小屏无法像桌面那样一屏装完，但可以把「长」从页面转移到单个容器：
+   站班与六部入口横滚一行，政务卡限高内滚，侧栏两列并排。
+   ========================================================================== */
+@media (max-width: 900px) and (min-width: 641px) {
+  .tabs.court-lineup { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding: 6px; scrollbar-width: none; }
+  .tabs.court-lineup::-webkit-scrollbar { display: none; }
+  .tabs.court-lineup .btn { flex: 0 0 auto; width: auto; min-width: 108px; }
+  .decree-scroll { max-height: 232px; overflow-y: auto; }
+  .dept-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .dept-bar::-webkit-scrollbar { display: none; }
+  .dept-bar-label { display: none; }
+  .dept-btn { flex: 0 0 auto; min-width: 104px; }
+}
+@media (max-width: 640px) {
+  /* 侧栏四段：指标与评骘并排，日志通栏——原来四段各占一行共 900px */
+  #sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+  #sideClock { grid-column: 1 / -1; }
+  #logwrap { grid-column: 1 / -1; }
+  #log { height: 120px; }
+  .tabs.court-lineup { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 5px; padding: 5px; scrollbar-width: none; }
+  .tabs.court-lineup::-webkit-scrollbar { display: none; }
+  .tabs.court-lineup .btn { flex: 0 0 auto; width: auto; min-width: 88px; padding: 4px 7px; }
+  .decree-scroll { max-height: 208px; overflow-y: auto; }
+  .dept-bar { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .dept-bar::-webkit-scrollbar { display: none; }
+  .dept-bar-label { display: none; }
+  .dept-btn { flex: 0 0 auto; min-width: 84px; }
+}
+
+/* ---------- 22.1 外壳内：待朝页场景限高，按钮必须留在首屏 ---------- */
+@media (min-width: 901px) and (min-height: 640px) {
+  #panel > .scene-frame {
+    height: 208px;
+    margin-bottom: 12px;
+    display: flex; flex-direction: column;
+  }
+  #panel > .scene-frame img,
+  #panel > .scene-frame .scene-art {
+    width: 100%; height: 100%; min-height: 0;
+    object-fit: cover; object-position: 50% 40%;
+  }
+  #panel > .scene-frame .scene-caption { display: none; }
+  /* 侧栏内容比可视高时，底部淡出——否则最后一行像被刀切开 */
+  #sidebar { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 16px), transparent);
+             mask-image: linear-gradient(180deg, #000 calc(100% - 16px), transparent); }
+  .sys-sections {
+    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 14px), transparent);
+            mask-image: linear-gradient(180deg, #000 calc(100% - 14px), transparent);
+  }
+}
+
+/* ---------- 22.2 外壳收尾：坐标轴上的两个边角 ----------
+ * 1) html 也锁滚动：body 虽已 hidden，documentElement 仍留 12px 可滚余量。
+ * 2) 超高视口（1440p）把纸卡拉到 1040px 封顶并居中，否则内容只在顶部一小块、
+ *    下面半屏全是空纸。 */
+@media (min-width: 901px) and (min-height: 640px) {
+  html { overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #app {
+    flex: none;
+    width: 100%;
+    height: min(calc(100dvh - 36px), 920px);
+    margin: 0;
+  }
+}
+
+/* 手机上「本部政务」的统计串（8 项 · 已办 0/8 · 每月每项一次 · 下一件：…）
+ * 一行放不下会被截断，改为标题在上、统计在下换行 */
+@media (max-width: 640px) {
+  .decree-head { flex-direction: column; align-items: flex-start; gap: 1px; }
+  .decree-count { font-size: 10px; line-height: 1.5; }
+  .decree-count .decree-jump { display: inline; }
+}
+
+/* 手机上统计串省掉规则说明，只留「项数 · 已办 · 下一件」；
+ * 原样一句换行后仍会压到分隔线上 */
+@media (max-width: 640px) {
+  .decree-head { border-bottom: none; padding-bottom: 2px; }
+  .dc-rule { display: none; }
+}
+
+/* ---------- 23. 存档面板 ---------- */
+/* 四档一屏：自动档只读，三个手动档各有「存入 / 读取 / 删除」。
+ * 行内二次确认沿用纸卡风格，不另开一层弹窗——那会让玩家丢上下文。 */
+.slot-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.slot-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center; gap: 12px;
+  padding: 9px 12px;
+  border: 1px solid rgba(201,164,90,.34);
+  border-radius: 4px;
+  background: rgba(255,253,247,.55);
+  transition: border-color .15s, background-color .15s;
+}
+.slot-row.is-active {
+  border-color: rgba(109,23,23,.46);
+  box-shadow: inset 3px 0 0 var(--red);
+  background: rgba(255,253,247,.78);
+}
+.slot-row.is-empty { background: rgba(120,90,60,.04); }
+.slot-row.is-confirm {
+  border-color: rgba(160,40,20,.55);
+  background: rgba(160,40,20,.055);
+}
+.slot-title {
+  display: flex; align-items: center; gap: 7px;
+  font-family: var(--font-display); font-size: 15px; letter-spacing: 2px; color: var(--ink);
+}
+.slot-tag {
+  padding: 0 5px; border-radius: 3px;
+  font-family: var(--font-body, inherit); font-size: 10px; letter-spacing: 0; line-height: 16px;
+  color: #7a5a22; background: rgba(201,164,90,.22);
+  border: 1px solid rgba(201,164,90,.45);
+}
+.slot-tag.is-cur { color: var(--red-deep); background: rgba(163,37,37,.1); border-color: rgba(163,37,37,.34); }
+.slot-tag.is-end { color: #5b5b5b; background: rgba(90,90,90,.1); border-color: rgba(90,90,90,.28); }
+.slot-meta { margin-top: 3px; font-size: 12px; color: var(--ink-dim); letter-spacing: .5px; }
+.slot-when {
+  min-width: 66px; text-align: right;
+  font-size: 11px; color: var(--ink-mute); letter-spacing: .5px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+/* 按钮列定宽：不定宽时「读取」在自动档与手动档之间会左右漂移 */
+.slot-acts { display: flex; gap: 6px; flex-wrap: nowrap; justify-content: flex-start; width: 164px; }
+.slot-acts .btn { padding: 4px 9px; }
+.slot-note { font-size: 11px; color: var(--ink-mute); letter-spacing: .5px; }
+
+@media (max-width: 640px) {
+  .slot-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 10px; }
+  .slot-when { order: 2; min-width: 0; text-align: left; }
+  .slot-acts { order: 3; width: auto; justify-content: flex-start; }
+}

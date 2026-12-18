@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.venv/
+test/preview/
+.DS_Store
+downloads/
+
+# 设计预览：排除视觉回归测试截图与 AI 生成中间稿，保留设计稿与验证脚本
+design-preview/shots/
+design-preview/gen/
+design-preview/gen-v1/
+design-preview/gen-v1-batch/
+design-preview/gen-consorts/
+design-preview/portraits-raw/
+design-preview/legacy-v2/
+design-preview/reference/
+# 遗留探针/调试产物
+public/assets/portraits/_probe_*

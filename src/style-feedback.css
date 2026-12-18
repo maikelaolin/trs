@@ -1,0 +1,410 @@
+/* ============================================================
+   御极录 · 反馈 / 状态动效补充层 style-feedback.css
+   后加载的第三层（由 main.js import），polish 管质感、本层管反馈。
+   约束：只补充不推翻布局；不给 #panel / main / #sidebar / .tabs /
+        .court-lineup / .decree-scroll / .candidate-scroll / .table-wrap /
+        .sys-section 改 display/position/width/height/overflow/flex/grid。
+   手段：颜色、渐变、阴影、transform、transition、animation、
+        伪元素、滤镜、opacity、边框圆角、字体细节。
+   配色：取 style.css 既有变量，新增叠加以 --fb-* 令牌定义并给 fallback。
+   契约：is-* / density-* 类名由 ui.js 按时添加，详见文末注释与交付回报。
+   ============================================================ */
+
+/* ---------- 1. 反馈层设计令牌（全部带 fallback） ---------- */
+:root {
+  /* 环境色：默认沿用 style.css 底色，各时段在 body.period-N 覆盖 */
+  --fb-bg-tint: var(--bg, #2a1410);
+  --fb-overlay:
+    linear-gradient(90deg, rgba(109,23,23,.80) 0%, rgba(109,23,23,.45) 34%, rgba(109,23,23,.04) 72%),
+    linear-gradient(180deg, rgba(109,23,23,.06) 0%, rgba(60,12,12,.28) 100%);
+  --fb-stage-filter: none;
+  /* 动效时长 / 缓动：移动端断点会统一改小 */
+  --fb-fast: .16s;
+  --fb-env: .6s;
+  --fb-turn: .5s;
+  --fb-pop: .4s;
+  --fb-login: .35s;
+  --fb-sweep: .6s;
+  --fb-bump: .45s;
+  --fb-ease: cubic-bezier(.2, .8, .2, 1);
+  /* 金光 / 语义淡底（半透明叠加，沿 style.css 的 rgba 做法） */
+  --fb-glint: rgba(245, 215, 122, .55);
+  --fb-good-wash: rgba(44, 122, 75, .10);
+  --fb-bad-wash: rgba(181, 42, 32, .10);
+  --fb-warn-wash: rgba(184, 121, 15, .10);
+  --fb-imp-wash: var(--red-faint, rgba(163, 37, 37, .12));
+  /* 阴影：桌面多层，移动端收敛为单层 */
+  --fb-lift: 0 8px 18px rgba(42, 20, 16, .34), 0 2px 0 var(--red-deep, #6d1717);
+  --fb-lift-sm: 0 3px 8px rgba(42, 20, 16, .26);
+}
+
+/* ---------- 2. 四时段环境令牌（只改变量，不动任何布局） ---------- */
+/* 清晨 · 暖金：横幅琥珀叠层，舞台微暖提亮，底色暖褐 */
+body.period-0 {
+  --fb-bg-tint: #3a2014;
+  --fb-overlay:
+    linear-gradient(90deg, rgba(120,70,20,.72) 0%, rgba(150,95,30,.34) 34%, rgba(212,160,23,.06) 72%),
+    linear-gradient(180deg, rgba(245,215,122,.10) 0%, rgba(90,45,16,.26) 100%);
+  --fb-stage-filter: saturate(1.08) brightness(1.05) sepia(.06);
+}
+/* 晌午 · 明亮：叠层最淡、画面对比最高、底色回正 */
+body.period-1 {
+  --fb-bg-tint: var(--bg, #2a1410);
+  --fb-overlay:
+    linear-gradient(90deg, rgba(109,23,23,.62) 0%, rgba(109,23,23,.30) 34%, rgba(255,250,225,.02) 72%),
+    linear-gradient(180deg, rgba(255,250,225,.06) 0%, rgba(60,12,12,.18) 100%);
+  --fb-stage-filter: saturate(1.12) brightness(1.08);
+}
+/* 傍晚 · 偏朱：暖红压顶、底色转赭、画面轻降亮 */
+body.period-2 {
+  --fb-bg-tint: #3a1610;
+  --fb-overlay:
+    linear-gradient(90deg, rgba(140,40,26,.80) 0%, rgba(163,37,37,.46) 34%, rgba(195,58,44,.08) 72%),
+    linear-gradient(180deg, rgba(195,58,44,.12) 0%, rgba(60,12,12,.34) 100%);
+  --fb-stage-filter: saturate(1.16) brightness(.98) sepia(.06) hue-rotate(-6deg);
+}
+/* 深夜 · 降亮度加冷调：冷蓝叠层（沿用 style.css period-3 的 30,42,86 体系） */
+body.period-3 {
+  --fb-bg-tint: #171726;
+  --fb-overlay:
+    linear-gradient(90deg, rgba(20,26,60,.86) 0%, rgba(30,42,86,.52) 34%, rgba(40,52,110,.14) 72%),
+    linear-gradient(180deg, rgba(30,42,86,.18) 0%, rgba(8,10,30,.46) 100%);
+  --fb-stage-filter: saturate(.80) brightness(.82) hue-rotate(16deg);
+}
+
+/* ---------- 3. 环境色调应用 ---------- */
+/* body 底色随时段平滑过渡；保留 style.css 的径向渐变，只替换 background-color */
+body.period-0, body.period-1, body.period-2, body.period-3 {
+  background-color: var(--fb-bg-tint, var(--bg, #2a1410));
+  transition: filter var(--fb-env, .6s) ease, background-color var(--fb-env, .6s) ease;
+}
+/* 横幅叠加层：用变量整体替换渐变（瞬时换色），不触碰 position / inset */
+#banner::after {
+  background: var(--fb-overlay, linear-gradient(90deg, rgba(109,23,23,.80), transparent));
+  transition: filter var(--fb-env, .6s) ease, background-color var(--fb-env, .6s) ease;
+}
+/* 皇宫全景：整幅画面随时段滤镜渐变；filter 不脱离文档流、不改尺寸 */
+.palace-stage {
+  filter: var(--fb-stage-filter, none);
+  transition: filter var(--fb-env, .6s) ease, background-color var(--fb-env, .6s) ease;
+}
+
+/* ---------- 4. 关键帧（任务指定名 + fb- 前缀辅助名） ---------- */
+/* 跨月 / 时段推进：时钟淡入并轻微回弹放大 */
+@keyframes month-turn {
+  from { opacity: 0; transform: scale(.94); }
+  to   { opacity: 1; transform: scale(1); }
+}
+/* 环比箭头：从下方淡入 */
+@keyframes delta-pop {
+  from { opacity: 0; transform: translateY(8px) scale(.88); }
+  to   { opacity: 1; transform: none; }
+}
+/* 数值卡金光扫过：靠 background-position 平移亮带，不占布局、不溢出 */
+@keyframes fb-glint-sweep {
+  0%   { background-position: 180% 0; opacity: 0; }
+  25%  { opacity: 1; }
+  100% { background-position: -80% 0; opacity: 0; }
+}
+/* 稀有 toast 背景闪烁：朱红底与暗金底交替 */
+@keyframes rare-flash {
+  0%, 100% { background-color: var(--red-deep, #6d1717); }
+  50%      { background-color: var(--gold-deep, #9c7210); }
+}
+/* 日志入场：左移淡入 */
+@keyframes log-in {
+  from { opacity: 0; transform: translateX(-7px); }
+  to   { opacity: 1; transform: none; }
+}
+/* 稀有日志：一次性浮现 + 金光内晕 */
+@keyframes fb-rare-rise {
+  0%   { opacity: 0; transform: translateY(7px) scale(.98); box-shadow: inset 0 0 0 2px var(--gold-light, #f5d77a); }
+  60%  { opacity: 1; }
+  100% { opacity: 1; transform: none; box-shadow: inset 0 0 0 2px transparent; }
+}
+/* 破纪录：金光一次性铺满后褪去 */
+@keyframes fb-record-glint {
+  0%   { box-shadow: inset 0 0 0 2px var(--gold-light, #f5d77a); background-color: rgba(245,215,122,.34); }
+  100% { box-shadow: inset 0 0 0 2px transparent; background-color: transparent; }
+}
+
+/* ---------- 5. 时段推进 / 数值跳动 / 环比箭头 ---------- */
+/* 时钟：主 agent 在跨月或时段推进时给 #clock 加 is-turning，动画结束后移除以便重播 */
+#clock.is-turning {
+  animation: month-turn var(--fb-turn, .5s) var(--fb-ease, ease) both;
+}
+/* 数值卡：金光扫过用绝对定位伪元素，背景绘制天然受限于伪元素盒，无需 overflow */
+.vital-card.is-bumping,
+.vital-card.is-bump { position: relative; }
+.vital-card.is-bumping::after,
+.vital-card.is-bump::after {
+  content: '';
+  position: absolute; inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(105deg, transparent 38%, var(--fb-glint, rgba(245,215,122,.55)) 50%, transparent 62%);
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  animation: fb-glint-sweep var(--fb-sweep, .6s) var(--fb-ease, ease) both;
+}
+/* 进度条填充：统一更利落的 width 过渡（覆盖 style.css 的 .5s ease） */
+.vital-card .vbar i,
+.meter-track i {
+  transition: width var(--fb-bump, .45s) var(--fb-ease, cubic-bezier(.2,.8,.2,1));
+}
+/* 环比箭头：从下方淡入，替换原 floatUp 的更明显反馈 */
+.vital-card .delta {
+  animation: delta-pop var(--fb-pop, .4s) var(--fb-ease, ease) both;
+}
+
+/* ---------- 6. 三档 toast ---------- */
+/* 信息档（默认）：把 7px 圆点升级为 16px 徽记，红底金边沿用 style.css */
+#toast .toast-mark {
+  width: 16px; height: 16px; border-radius: 50%;
+  text-align: center; line-height: 16px;
+  background: var(--gold-light, #f5d77a);
+  color: var(--red-deep, #6d1717);
+  font-size: 11px; font-weight: 700;
+}
+#toast .toast-mark::before { content: '·'; }
+/* 坏消息（现有）：朱红描边 + 红光晕 + 叹号徽记 */
+#toast.is-bad {
+  border-color: #ffb0a2;
+  background: var(--red-deep, #6d1717);
+  color: #ffe4dc;
+  box-shadow: 0 0 12px rgba(181,42,32,.5), var(--shadow-2, 0 10px 32px rgba(20,8,6,.55));
+}
+#toast.is-bad .toast-mark { background: #ffb0a2; color: var(--red-deep, #6d1717); }
+#toast.is-bad .toast-mark::before { content: '!'; }
+/* 好消息（新增）：绿底绿边 + 对勾徽记，色值取自 --good */
+#toast.is-good {
+  background: var(--good, #2c7a4b);
+  border-color: #8fd6a6;
+  color: var(--cream, #f7e9c9);
+  box-shadow: 0 0 12px rgba(44,122,75,.5), var(--shadow-2, 0 10px 32px rgba(20,8,6,.55));
+}
+#toast.is-good .toast-mark { background: #cdeed6; color: var(--good, #2c7a4b); border-radius: 3px; }
+#toast.is-good .toast-mark::before { content: '✓'; }
+/* 稀有事件 / 破纪录（新增）：泥金描边 + 星记金光 + rare-flash 背景闪烁 */
+#toast.is-rare {
+  border-color: var(--gold-light, #f5d77a);
+  color: var(--gold-light, #f5d77a);
+  box-shadow: 0 0 0 1px var(--gold-deep, #9c7210), 0 0 18px rgba(245,215,122,.5),
+              var(--shadow-2, 0 10px 32px rgba(20,8,6,.55));
+  animation: toastIn .22s ease-out both, rare-flash 1.1s ease-in-out .22s 2;
+}
+#toast.is-rare .toast-mark {
+  background: var(--gold, #d4a017);
+  color: var(--red-deep, #6d1717);
+  border-radius: 2px;
+  box-shadow: 0 0 6px var(--fb-glint, rgba(245,215,122,.6));
+}
+#toast.is-rare .toast-mark::before { content: '✦'; }
+
+/* ---------- 7. 起居注分级 ---------- */
+/* 通用入场 + 中性基线（空 cls）：左移淡入、淡米黄底、细朱红竖条 */
+.log-item {
+  animation: log-in var(--fb-login, .35s) var(--fb-ease, ease) both;
+  box-shadow: inset 2px 0 0 rgba(163, 37, 37, .22);
+  background-image: linear-gradient(90deg, rgba(247,233,201,.38), transparent 70%);
+  border-radius: 0 2px 2px 0;
+}
+/* 吉：绿竖条 + 绿淡底 */
+.log-item.good {
+  box-shadow: inset 3px 0 0 var(--good, #2c7a4b);
+  background-image: linear-gradient(90deg, var(--fb-good-wash, rgba(44,122,75,.10)), transparent 66%);
+}
+/* 凶：朱红竖条 + 红淡底 */
+.log-item.bad {
+  box-shadow: inset 3px 0 0 var(--bad, #b52a20);
+  background-image: linear-gradient(90deg, var(--fb-bad-wash, rgba(181,42,32,.10)), transparent 66%);
+}
+/* 要：深朱竖条 + 朱淡底 */
+.log-item.important {
+  box-shadow: inset 3px 0 0 var(--red-deep, #6d1717);
+  background-image: linear-gradient(90deg, var(--fb-imp-wash, rgba(163,37,37,.12)), transparent 66%);
+}
+/* 稀有：一次性浮现 + 金竖条 + 金内晕（覆盖通用 log-in） */
+.log-item.rare {
+  box-shadow: inset 3px 0 0 var(--gold, #d4a017);
+  background-image: linear-gradient(90deg, rgba(245,215,122,.20), transparent 70%);
+  animation: fb-rare-rise .7s var(--fb-ease, ease) both;
+}
+/* 分组标题：米黄底 + 下金线，sticky 时遮住下滚内容（只改外观，不设 position） */
+#log .log-group > .g-title {
+  background: linear-gradient(90deg, var(--cream, #f7e9c9), var(--cream-2, #ecd6a8));
+  border-bottom: 1px solid var(--gold, #d4a017);
+  border-radius: 2px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .4);
+}
+
+/* ---------- 8. 阈值预警色 ---------- */
+/* 预警 40–55：琥珀竖条 + 淡底 + 琥珀小圆点，弱于 is-low 的朱红 */
+.vital-card.is-warn {
+  box-shadow: inset 3px 0 0 var(--warn, #b8790f);
+  background-image: linear-gradient(90deg, var(--fb-warn-wash, rgba(184,121,15,.10)), transparent 62%);
+}
+.vital-card.is-warn .vk::before {
+  content: ''; display: inline-block; width: 5px; height: 5px;
+  border-radius: 50%; background: var(--warn, #b8790f);
+  margin-right: 4px; vertical-align: middle;
+}
+.vital-card.is-warn .vv { color: var(--warn, #b8790f); }
+/* is-warn 进度条：保持朱红填充（变色会让整栏像调色板），
+ * 预警语义交给左侧竖条、标签圆点与轨道底色承担。 */
+.vital-card.is-warn .vbar i {
+  background: linear-gradient(90deg, var(--red-deep, #6d1717), var(--red-bright, #c33a2c));
+  animation: none;
+}
+.vital-card.is-warn .vbar {
+  background-color: rgba(184,121,15,.22);
+}
+/* is-low（<40，已有）：补红→亮红渐变层次并收敛流光 */
+.vital-card.is-low .vbar i {
+  background: linear-gradient(90deg, var(--bad, #b52a20), var(--red-bright, #c33a2c));
+  animation: none;
+}
+/* 破纪录：一次性金光铺满，读数短暂转金 */
+.vital-card.is-record { animation: fb-record-glint .9s ease-out both; }
+.vital-card.is-record .vv {
+  color: var(--gold-deep, #9c7210);
+  text-shadow: 0 0 6px var(--fb-glint, rgba(245,215,122,.5));
+}
+/* 御览横条：同样支持预警 / 低值两档 */
+.meter.is-warn {
+  box-shadow: inset 2px 0 0 rgba(184, 121, 15, .62);
+  background-image: linear-gradient(90deg, var(--fb-warn-wash, rgba(184,121,15,.07)), transparent 58%);
+}
+.meter.is-warn .meter-track i {
+  background: linear-gradient(90deg, var(--red-deep, #6d1717), var(--red-bright, #c33a2c));
+  animation: none;
+}
+.meter.is-warn .meter-track { background-color: rgba(184,121,15,.22); }
+.meter.is-low {
+  box-shadow: inset 2px 0 0 rgba(181, 42, 32, .72);
+  background-image: linear-gradient(90deg, var(--fb-bad-wash, rgba(181,42,32,.08)), transparent 58%);
+}
+.meter.is-low .meter-track i { background: var(--bad, #b52a20); animation: none; }
+
+/* ---------- 9. 卡片可用 / 不可用 / 悬停三态 ---------- */
+/* 地点印章：统一补 transform / 阴影 / 边框 / 滤镜过渡，不触碰尺寸 */
+.place {
+  transition:
+    transform var(--fb-fast, .16s) var(--fb-ease, ease),
+    box-shadow var(--fb-fast, .16s) ease,
+    border-color var(--fb-fast, .16s) ease,
+    filter var(--fb-fast, .16s) ease;
+}
+/* 悬停：抬升 + 多层浮起阴影 + 印章金圈（金圈保留 polish 的内凹阴影） */
+.place:hover {
+  transform: translate(-50%, calc(-50% - 3px)) scale(1.06);
+  border-color: var(--gold, #d4a017);
+  filter: brightness(1.02);
+  box-shadow: var(--fb-lift, 0 8px 18px rgba(42,20,16,.34));
+}
+.place:hover .place-seal {
+  box-shadow: inset 0 1px 2px rgba(60,12,12,.55),
+              0 0 0 2px var(--gold-light, #f5d77a),
+              0 0 10px var(--fb-glint, rgba(245,215,122,.45));
+}
+/* 按下：轻微回缩 + 阴影收敛，形成「按下去」的触感 */
+.place:active {
+  transform: translate(-50%, -50%) scale(.96);
+  filter: brightness(.97);
+  box-shadow: 0 0 0 2px var(--gold, #d4a017), 0 1px 3px rgba(42,20,16,.4);
+}
+/* 政务卡可用态：泥金描边 + 淡金内光（polish 的 hover 金内框仍生效） */
+.decree-card:not(.used) {
+  border-color: var(--gold, #d4a017);
+  box-shadow: inset 0 0 0 1px rgba(212,160,23,.28), 0 2px 6px rgba(42,20,16,.14);
+}
+/* 政务卡已用态：降饱和 + 灰化，明确「本项已办」 */
+.decree-card.used {
+  filter: grayscale(.72) saturate(.5);
+  box-shadow: none;
+}
+/* 余额不足：代价数字转朱红 + 淡红底（类加在卡上或 cost 上都兼容） */
+.decree-card.is-costly .decree-cost,
+.decree-cost.is-costly {
+  color: var(--bad, #b52a20);
+  font-weight: 700;
+  background: var(--red-faint, rgba(163,37,37,.12));
+  border-radius: 2px;
+  padding: 0 3px;
+  text-shadow: none;
+}
+/* 禁用按钮：斜纹底 + 灰化 + 明确禁点，杜绝误触错觉 */
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: .78;
+  filter: grayscale(.55) brightness(.97);
+  background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgba(59,35,24,.06) 5px 10px);
+  box-shadow: none;
+  transform: none;
+}
+
+/* ---------- 10. 密度档位（只压缩内容，不改容器 display） ---------- */
+/* 精简档：收起系统描述（max-height 归零），只留可交互条目 */
+body.density-slim .sys-desc {
+  max-height: 0; opacity: 0;
+  margin: 0; padding: 0;
+  font-size: 0; line-height: 0;
+  transition: max-height var(--fb-fast, .16s) ease, opacity var(--fb-fast, .16s) ease;
+}
+/* 精简档：系统区提示压缩为零占位（不写 display，避免推翻布局） */
+body.density-slim .sys-section .hint {
+  font-size: 0; line-height: 0; opacity: 0;
+  margin: 0; padding: 0; border-left-width: 0;
+}
+/* 完整档：系统滚动区加高（max-height 属非布局破坏属性） */
+body.density-full .sys-scroll { max-height: 340px; }
+
+/* ---------- 11. 动效降级 ---------- */
+/* 尊重系统「减少动态效果」：显式关闭本层全部 animation / transition。
+   animation:none 会把 animation-name 置 none，规避 style.css 带最高优先级的
+   时长声明；transition:none 会置 transition-property:none，无属性可过渡。 */
+@media (prefers-reduced-motion: reduce) {
+  body.period-0, body.period-1, body.period-2, body.period-3,
+  #banner::after, .palace-stage, #clock.is-turning,
+  .vital-card .delta, .vital-card.is-bumping::after, .vital-card.is-bump::after,
+  .vital-card.is-record, .vital-card .vbar i, .meter-track i,
+  #toast.is-rare, .log-item, .log-item.rare,
+  .place, .place:hover, .place:active, .decree-cost, .btn:disabled,
+  .sys-desc, .sys-scroll {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ---------- 12. 移动端：缩短时长 + 减少阴影层数 ---------- */
+@media (max-width: 640px) {
+  /* 统一缩短本层所有时长，降低窄屏重绘负担 */
+  :root {
+    --fb-fast: .12s;
+    --fb-env: .35s;
+    --fb-turn: .32s;
+    --fb-pop: .26s;
+    --fb-login: .24s;
+    --fb-sweep: .4s;
+    --fb-bump: .3s;
+  }
+  /* 热点改 static 网格，取消桌面抬升 / 回缩位移，收敛为单层阴影 */
+  .place:hover {
+    transform: none;
+    box-shadow: var(--fb-lift-sm, 0 3px 8px rgba(42,20,16,.26));
+  }
+  .place:active { transform: none; }
+  .place:hover .place-seal { box-shadow: 0 0 0 2px var(--gold-light, #f5d77a); }
+  /* 稀有 toast / 可用政务卡：去掉多层外阴影，只留单层描边或金边 */
+  #toast.is-rare { box-shadow: 0 0 0 1px var(--gold-deep, #9c7210); }
+  .decree-card:not(.used) { box-shadow: inset 0 0 0 1px rgba(212,160,23,.28); }
+}
+
+/* ---------- 类名契约（给主 agent 的接线提示） ----------
+   #clock.is-turning       跨月 / 时段推进时加，~500ms 后移除
+   .vital-card.is-bumping  数值变化时加（本层兼容现有 is-bump，可零改动）
+   .vital-card.is-warn     40–55；.is-record 破纪录；.meter.is-warn/.is-low 同理
+   .log-item.rare          稀有日志（engine 令 e.cls = 'rare'）
+   .decree-card.is-costly  余额不足时加；#toast.is-good/.is-rare 扩展 toast()
+   body.density-slim/full  密度档；render() 用 className 重置会冲掉，须用
+                          classList 精确增删或在拼接时保留 density-* 类
+   ------------------------------------------------------------ */
